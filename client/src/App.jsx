@@ -165,6 +165,13 @@ function Home({ navigate }) {
   );
 }
 
+const JUZ_START = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
+function juzOf(page) {
+  let juz = 1;
+  for (let i = 0; i < JUZ_START.length; i += 1) if (page >= JUZ_START[i]) juz = i + 1;
+  return juz;
+}
+
 function PageBlock({ page, zoom }) {
   const { pageRatings, setPageRating } = useStore();
   const entry = pageRatings[String(page)] || { s: 0, n: '' };
@@ -196,6 +203,11 @@ function PageBlock({ page, zoom }) {
   return (
     <figure className="page-block">
       <div className={`page-frame ${loaded || broken ? 'ready' : 'pending'}`} style={{ width: `${zoom}%` }}>
+        <div className="page-banner">
+          <span className="pb-juz">الجزء {juzOf(page)}</span>
+          <span className="pb-page">{page}</span>
+        </div>
+        <div className="page-sheet">
         {broken ? (
           <div className="page-broken">تعذّر تحميل الصفحة {page}. <button type="button" onClick={() => setBroken(false)}>حاول تاني</button></div>
         ) : (
@@ -210,7 +222,7 @@ function PageBlock({ page, zoom }) {
             onError={() => setBroken(true)}
           />
         )}
-        <span className="page-no">{page}</span>
+        </div>
       </div>
       <figcaption className="page-rate">
         <div className="rate-head">
