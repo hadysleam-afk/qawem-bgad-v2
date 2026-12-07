@@ -8,3 +8,4 @@ assets/img/
 .env.*
 *.log
 /tmp/
+.vercel

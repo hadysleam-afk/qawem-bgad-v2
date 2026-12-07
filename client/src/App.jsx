@@ -338,6 +338,18 @@ function AccountPanel({ onClose }) {
       const text = await file.text();
       const data = JSON.parse(text);
       if (!Array.isArray(data.pages) && !Array.isArray(data.surahs)) throw new Error('الملف مش نسخة احتياطية صحيحة');
+      // نسخة التطبيق القديم (qawem-bgad.pages.dev) كانت بتصدّر الصفحات كـ {page, rating}
+      // والملاحظات في كائن منفصل. نحوّلها للصيغة الجديدة [صفحة، تقييم، ملاحظة].
+      if (Array.isArray(data.pages) && data.pages.length && data.pages[0] && !Array.isArray(data.pages[0])) {
+        const notes = data.notes && typeof data.notes === 'object' ? data.notes : {};
+        data.pages = data.pages.map((row) => {
+          const p = Number(row?.page);
+          const s = Number(row?.rating);
+          const note = notes[p]?.text || '';
+          return [p, s, note];
+        });
+        data.surahs = [];
+      }
       if (user) {
         const res = await api.restore(data.pages || [], data.surahs || []);
         notify(`اترجعت ${res.pages} صفحة و${res.surahs} سورة`);
