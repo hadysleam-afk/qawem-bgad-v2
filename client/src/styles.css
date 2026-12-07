@@ -191,10 +191,20 @@ body {
 .pages { display: flex; flex-direction: column; gap: 26px; align-items: center; }
 .page-block { margin: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .page-frame {
-  position: relative; max-width: 100%; background: #fff; border-radius: 10px; overflow: hidden;
-  box-shadow: var(--shadow); border: 1px solid var(--line);
+  position: relative; max-width: 100%; background: #fff; border-radius: 10px;
+  box-shadow: var(--shadow); border: 1px solid var(--line); isolation: auto;
 }
-.page-frame img { display: block; width: 100%; height: auto; aspect-ratio: 1260 / 2038; background: #fff; }
+.page-frame img { display: block; width: 100%; height: auto; aspect-ratio: 1260 / 2038; background: #fff; border-radius: 9px; transition: opacity 0.25s ease; }
+.page-frame.pending::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(100deg, #f2efe8 30%, #fbfaf7 50%, #f2efe8 70%);
+  background-size: 220% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -60% 0; } }
+.page-frame.pending img { opacity: 0; }
+.page-frame.ready img { opacity: 1; }
 .page-no {
   position: absolute; bottom: 8px; inset-inline-start: 10px; font-size: 11px; color: #6b6250;
   background: rgba(255, 255, 255, 0.82); border-radius: 99px; padding: 1px 8px;

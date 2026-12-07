@@ -170,7 +170,20 @@ function PageBlock({ page, zoom }) {
   const entry = pageRatings[String(page)] || { s: 0, n: '' };
   const [note, setNote] = useState(entry.n || '');
   const [broken, setBroken] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef(null);
   const saveTimer = useRef(null);
+
+  // Decode before showing so a large mushaf page never flashes an empty white box.
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img) return;
+    let cancelled = false;
+    const mark = () => { if (!cancelled) setLoaded(true); };
+    if (typeof img.decode === 'function') img.decode().then(mark).catch(mark);
+    else if (img.complete) mark();
+    return () => { cancelled = true; };
+  }, [page]);
 
   useEffect(() => { setNote(entry.n || ''); }, [entry.n]);
 
@@ -182,15 +195,18 @@ function PageBlock({ page, zoom }) {
 
   return (
     <figure className="page-block">
-      <div className="page-frame" style={{ width: `${zoom}%` }}>
+      <div className={`page-frame ${loaded || broken ? 'ready' : 'pending'}`} style={{ width: `${zoom}%` }}>
         {broken ? (
           <div className="page-broken">تعذّر تحميل الصفحة {page}. <button type="button" onClick={() => setBroken(false)}>حاول تاني</button></div>
         ) : (
           <img
+            ref={imgRef}
             src={pageImage(page)}
             alt={`صفحة ${page} من مصحف المدينة`}
-            loading="lazy"
-            decoding="async"
+            loading={page <= 2 ? 'eager' : 'lazy'}
+            decoding="sync"
+            className={loaded ? 'ready' : 'pending'}
+            onLoad={() => setLoaded(true)}
             onError={() => setBroken(true)}
           />
         )}
