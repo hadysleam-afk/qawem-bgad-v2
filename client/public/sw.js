@@ -1,4 +1,4 @@
-// Offline shell + visited mushaf pages. Never caches API responses.
+// Offline shell, visited mushaf pages and the ayah/tafsir data. Never caches API responses.
 const SHELL = 'qb2-shell-v1';
 const PAGES = 'qb2-pages-v1';
 const SHELL_FILES = ['/', '/index.html', '/manifest.webmanifest'];
@@ -18,7 +18,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET') return;
   if (url.pathname.startsWith('/api/')) return;
-  if (/\/img\/\d{3}\.svg$/.test(url.pathname)) {
+  if (url.pathname.startsWith('/data/') || /\/img\/\d{3}\.svg$/.test(url.pathname)) {
     event.respondWith(
       caches.open(PAGES).then(async (cache) => {
         const hit = await cache.match(event.request);

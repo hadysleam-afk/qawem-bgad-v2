@@ -5,3 +5,6 @@ assets
 tests
 .git
 *.log
+
+.env.local
+.env*

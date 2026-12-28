@@ -66,6 +66,8 @@ export async function createSession(db, userId, req, res) {
      VALUES ($1,$2,$3,$4,$5,$6)`,
     [newId('sess'), userId, sha256(token), sha256(csrf), expires, ua],
   );
+  // Record the sign-in so "last active" is answerable.
+  await db.query('UPDATE users SET last_login_at = now() WHERE id = $1', [userId]);
   setCookie(res, SESSION_COOKIE, token, { maxAge: SESSION_DAYS * 86400 });
   setCookie(res, CSRF_COOKIE, csrf, { maxAge: SESSION_DAYS * 86400, httpOnly: false });
   return { token, csrf, expires };

@@ -327,3 +327,70 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
   .segments { min-width: 0; gap: 3px; }
   .seg { padding: 6px 0; font-size: 11px; }
 }
+
+/* ── تفسير الآية ووضع النص (طبقة مُتقن) ─────────────────── */
+.page-svg { display: block; line-height: 0; }
+.page-svg.pending { min-height: 320px; }
+.page-svg svg { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+.page-svg .ayahPolygon { fill: var(--gold); fill-opacity: 0; pointer-events: all; cursor: pointer; transition: fill-opacity .15s; }
+.page-svg .ayahPolygon:hover { fill-opacity: .08; }
+.page-svg .ayahPolygon.is-active { fill-opacity: .18; }
+
+.page-sheet.is-text { background: linear-gradient(157deg, #fdf6e7 0%, #f8eed6 45%, #f2e4c6 100%); padding: 18px 16px; }
+.page-text { color: #231f20; }
+.q-verse {
+  font-family: 'Amiri Quran', 'Traditional Arabic', serif;
+  font-size: 23px; line-height: 2.15; margin: 0 0 10px;
+  text-align: justify; text-align-last: center;
+}
+.q-word { font: inherit; color: inherit; background: none; border: 0; padding: 0 1px; border-radius: 6px; cursor: pointer; transition: background .12s, box-shadow .12s; }
+.q-word:hover { background: rgba(154, 111, 29, .16); }
+.q-word.is-picked { background: var(--gold); color: #1b1200; box-shadow: 0 0 0 2px var(--gold); }
+.q-ayah {
+  display: inline-grid; place-items: center; min-width: 26px; height: 26px; margin: 0 4px; padding: 0 5px;
+  border-radius: 50%; border: 1px solid rgba(20, 80, 52, .5);
+  color: #145034; font-family: 'Cairo', sans-serif; font-size: 12px; font-weight: 700; vertical-align: middle;
+}
+.text-loading { padding: 40px 10px; color: #6b6250; font-size: 14px; }
+
+.mode-toggle { display: flex; gap: 6px; margin-inline-end: 6px; }
+.ghost-btn.on { background: var(--gold); border-color: var(--gold); color: #14180f; font-weight: 700; }
+.mode-hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 12px; text-align: center; }
+
+.sheet-wrap { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-backdrop { position: absolute; inset: 0; border: 0; padding: 0; background: rgba(6, 22, 16, .55); backdrop-filter: blur(3px); cursor: pointer; }
+.sheet {
+  position: relative; width: 100%; max-width: 720px; max-height: 86vh; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 20px 20px 0 0;
+  box-shadow: 0 -18px 50px rgba(0, 0, 0, .3); animation: sheet-rise .22s ease-out;
+}
+@keyframes sheet-rise { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+.sheet-title { font-size: 15px; font-weight: 700; }
+.sheet-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.sheet-sub b { color: var(--gold); font-family: 'Amiri Quran', serif; font-size: 16px; }
+.sheet-close { background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; width: 32px; height: 32px; cursor: pointer; color: var(--text); }
+.sheet-body { overflow: auto; padding: 16px 18px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.sheet-verse {
+  font-family: 'Amiri Quran', 'Traditional Arabic', serif; font-size: 23px; line-height: 2.1; margin: 0;
+  background: linear-gradient(157deg, #fdf6e7 0%, #f6ead2 100%); color: #231f20;
+  border-radius: 12px; padding: 14px 16px; box-shadow: inset 0 0 0 1px rgba(154, 111, 29, .22);
+}
+.vblock { border-top: 1px solid var(--line); padding-top: 12px; }
+.vblock h4 { font-size: 12.5px; color: var(--green); margin: 0 0 6px; }
+.vblock-ar { font-size: 15.5px; line-height: 1.95; margin: 0; }
+.vblock-en { font-size: 14px; line-height: 1.7; margin: 0; font-family: 'Cairo', system-ui, sans-serif; }
+.v-attr { font-size: 11px; color: var(--muted); margin: 8px 0 0; line-height: 1.6; border-inline-start: 2px solid var(--gold-soft); padding-inline-start: 8px; }
+.sheet-source { font-size: 11px; color: var(--muted); text-align: center; margin: 0; }
+
+@media (min-width: 860px) {
+  .sheet-wrap { align-items: center; }
+  .sheet { border-radius: 20px; margin-bottom: 4vh; max-height: 82vh; }
+}
+
+/* Keep a mushaf page readable in one screen on wide displays. */
+@media (min-width: 900px) {
+  /* Page aspect is 345:550, so this fits the whole page in the first screen
+     and still leaves the zoom control in charge. */
+  .page-block .page-frame { max-width: min(680px, calc((100vh - 300px) * 0.627)); margin-inline: auto; }
+}

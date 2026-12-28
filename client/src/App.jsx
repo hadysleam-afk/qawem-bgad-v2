@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, surahPages, surahSummary } from './store.jsx';
 import { api } from './api.js';
-import { Stars, Ring, Toast, Modal, BrandMark, pageImage } from './components/ui.jsx';
+import { Stars, Ring, Toast, Modal, BrandMark } from './components/ui.jsx';
+import SurahView from './components/SurahView.jsx';
 
 function useHashRoute() {
   const [hash, setHash] = useState(() => window.location.hash || '#/');
@@ -162,149 +163,6 @@ function Home({ navigate }) {
       </section>
       {ready && !cards.length && <p className="muted center">مفيش سورة بالفلتر ده.</p>}
     </>
-  );
-}
-
-const JUZ_START = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
-function juzOf(page) {
-  let juz = 1;
-  for (let i = 0; i < JUZ_START.length; i += 1) if (page >= JUZ_START[i]) juz = i + 1;
-  return juz;
-}
-
-function PageBlock({ page, zoom }) {
-  const { pageRatings, setPageRating } = useStore();
-  const entry = pageRatings[String(page)] || { s: 0, n: '' };
-  const [note, setNote] = useState(entry.n || '');
-  const [broken, setBroken] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const imgRef = useRef(null);
-  const saveTimer = useRef(null);
-
-  // Decode before showing so a large mushaf page never flashes an empty white box.
-  useEffect(() => {
-    const img = imgRef.current;
-    if (!img) return;
-    let cancelled = false;
-    const mark = () => { if (!cancelled) setLoaded(true); };
-    if (typeof img.decode === 'function') img.decode().then(mark).catch(mark);
-    else if (img.complete) mark();
-    return () => { cancelled = true; };
-  }, [page]);
-
-  useEffect(() => { setNote(entry.n || ''); }, [entry.n]);
-
-  const onNote = (value) => {
-    setNote(value);
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => setPageRating(page, entry.s, value), 700);
-  };
-
-  return (
-    <figure className="page-block">
-      <div className={`page-frame ${loaded || broken ? 'ready' : 'pending'}`} style={{ width: `${zoom}%` }}>
-        <div className="page-banner">
-          <span className="pb-juz">الجزء {juzOf(page)}</span>
-          <span className="pb-page">{page}</span>
-        </div>
-        <div className="page-sheet">
-        {broken ? (
-          <div className="page-broken">تعذّر تحميل الصفحة {page}. <button type="button" onClick={() => setBroken(false)}>حاول تاني</button></div>
-        ) : (
-          <img
-            ref={imgRef}
-            src={pageImage(page)}
-            alt={`صفحة ${page} من مصحف المدينة`}
-            loading={page <= 2 ? 'eager' : 'lazy'}
-            decoding="sync"
-            className={loaded ? 'ready' : 'pending'}
-            onLoad={() => setLoaded(true)}
-            onError={() => setBroken(true)}
-          />
-        )}
-        </div>
-      </div>
-      <figcaption className="page-rate">
-        <div className="rate-head">
-          <span className="rate-label">تقييم الحفظ</span>
-          <div className="segments" role="group" aria-label={`تقييم صفحة ${page}`}>
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={`seg ${entry.s >= n ? 'on' : ''} ${n >= 9 ? 'mastery' : ''}`}
-                aria-label={`${n} من ١٠`}
-                aria-pressed={entry.s === n}
-                onClick={() => setPageRating(page, entry.s === n ? 0 : n, note)}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-          {entry.s > 0 && <span className="rate-value">{entry.s}/10{entry.s >= 9 ? ' · متقنة' : ''}</span>}
-        </div>
-        {entry.s > 0 && entry.s < 8 && (
-          <input
-            className="note-input"
-            value={note}
-            onChange={(e) => onNote(e.target.value)}
-            placeholder="ملاحظة سريعة: غلطة من آية … لآية … / محتاج مراجعة"
-            maxLength={400}
-            aria-label={`ملاحظة صفحة ${page}`}
-          />
-        )}
-      </figcaption>
-    </figure>
-  );
-}
-
-function SurahView({ n, navigate }) {
-  const { surahs, surahRatings, pageRatings, setSurahRating } = useStore();
-  const [zoom, setZoom] = useState(() => Number(localStorage.getItem('qb2.zoom') || 100));
-  const surah = surahs.find((s) => s.n === n);
-
-  useEffect(() => { localStorage.setItem('qb2.zoom', String(zoom)); }, [zoom]);
-  useEffect(() => { document.title = surah ? `${surah.name_ar} — قاوم بجد` : 'قاوم بجد'; }, [surah]);
-
-  if (!surah) return <p className="muted center">السورة مش موجودة.</p>;
-  const summary = surahSummary(surah, pageRatings, surahRatings);
-  const pages = surahPages(surah);
-  const prev = surahs.find((s) => s.n === n - 1);
-  const next = surahs.find((s) => s.n === n + 1);
-
-  return (
-    <section className="surah-view">
-      <div className="surah-head">
-        <button type="button" className="ghost-btn" onClick={() => navigate('#/')}>→ كل السور</button>
-        <div className="surah-title">
-          <h1>سورة {surah.name_ar}</h1>
-          <p>{surah.name_en} · {surah.ayat} آية · صفحة {surah.page_from}–{surah.page_to}</p>
-        </div>
-        <div className="surah-rate">
-          <Stars value={summary.stars} onChange={(v) => setSurahRating(surah.n, v)} size={22} label={`تقييم سورة ${surah.name_ar}`} />
-          <span className="muted small">
-            {summary.manual ? 'تقييم يدوي' : summary.rated ? `متوسط الصفحات ${summary.avg.toFixed(1)}/10` : 'لسه ما قيّمتش'}
-          </span>
-        </div>
-      </div>
-
-      <div className="zoom-bar">
-        <span>حجم الصفحة</span>
-        <button type="button" className="icon-btn" onClick={() => setZoom((z) => Math.max(50, z - 25))} aria-label="تصغير">−</button>
-        <strong>{zoom}%</strong>
-        <button type="button" className="icon-btn" onClick={() => setZoom((z) => Math.min(400, z + 25))} aria-label="تكبير">+</button>
-        <button type="button" className="ghost-btn small" onClick={() => setZoom(100)}>افتراضي</button>
-      </div>
-
-      <div className="pages">
-        {pages.map((p) => <PageBlock key={p} page={p} zoom={zoom} />)}
-      </div>
-
-      <div className="surah-nav">
-        {prev ? <button type="button" className="ghost-btn" onClick={() => navigate(`#/surah/${prev.n}`)}>→ {prev.name_ar}</button> : <span />}
-        {next ? <button type="button" className="ghost-btn" onClick={() => navigate(`#/surah/${next.n}`)}>{next.name_ar} ←</button> : <span />}
-      </div>
-    </section>
   );
 }
 
