@@ -287,6 +287,7 @@ function FsText({ verses, active, onPickWord }) {
               {part.text}
             </button>
           )))}
+          {'\u00a0'}
           <span className="q-ayah">{verse.a}</span>
         </p>
       ))}
