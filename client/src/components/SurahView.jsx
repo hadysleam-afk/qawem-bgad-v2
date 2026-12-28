@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, surahPages, surahSummary } from '../store.jsx';
 import { Stars } from './ui.jsx';
 import PageBlock from './PageBlock.jsx';
@@ -13,8 +13,9 @@ export default function SurahView({ n, navigate }) {
   const [meta, setMeta] = useState(null);
   const [pick, setPick] = useState(null);
   const [full, setFull] = useState(null);
-  const [fullVerses, setFullVerses] = useState(null);
   const [fsZoom, setFsZoom] = useState(1);
+  const [fsDir, setFsDir] = useState(0);
+  const swipe = useRef({ x: 0, y: 0, t: 0 });
   const surah = surahs.find((s) => s.n === n);
 
   useEffect(() => { localStorage.setItem('qb2.zoom', String(zoom)); }, [zoom]);
@@ -26,17 +27,46 @@ export default function SurahView({ n, navigate }) {
     return () => { alive = false; };
   }, []);
 
+  // Only the current page and its two neighbours are ever in the DOM.
+  const onSwipeStart = (event) => {
+    const point = event.touches ? event.touches[0] : event;
+    swipe.current = { x: point.clientX, y: point.clientY, t: Date.now() };
+  };
+
+  const onSwipeEnd = (event) => {
+    const point = event.changedTouches ? event.changedTouches[0] : event;
+    const dx = point.clientX - swipe.current.x;
+    const dy = point.clientY - swipe.current.y;
+    if (fsZoom > 1) return;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+    turnPage(dx < 0 ? 1 : -1);
+  };
+
+  const turnPage = (dir) => {
+    if (!full) return;
+    const idx = pages.indexOf(full);
+    const nextPage = pages[idx + dir];
+    if (!nextPage) return;
+    setFsDir(dir);
+    window.setTimeout(() => { setFull(nextPage); setFsDir(0); }, 170);
+  };
+
   useEffect(() => {
-    if (!full || !meta) return undefined;
-    let alive = true;
-    setFullVerses(null);
-    getPageVerses(meta, full).then((list) => { if (alive) setFullVerses(list); }).catch(() => {});
-    return () => { alive = false; };
-  }, [full, meta]);
+    if (!full) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setFull(null);
+      if (event.key === 'ArrowLeft') turnPage(1);
+      if (event.key === 'ArrowRight') turnPage(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [full]);
 
   if (!surah) return <p className="muted center">السورة مش موجودة.</p>;
   const summary = surahSummary(surah, pageRatings, surahRatings);
   const pages = surahPages(surah);
+  const fsIdx = full ? pages.indexOf(full) : -1;
+  const fsWindow = fsIdx < 0 ? [] : [pages[fsIdx - 1] || null, pages[fsIdx], pages[fsIdx + 1] || null];
   const prev = surahs.find((s) => s.n === n - 1);
   const next = surahs.find((s) => s.n === n + 1);
   const verse = pick && meta ? findVerse(pick.list, pick.s, pick.a) : null;
@@ -98,23 +128,31 @@ export default function SurahView({ n, navigate }) {
 
       {full ? (
         <div className="fs-wrap" role="dialog" aria-modal="true" aria-label={`صفحة ${full} ملء الشاشة`}>
-          <div className="fs-bar">
-            <button type="button" className="icon-btn" onClick={() => setFull(null)} aria-label="إغلاق">✕</button>
-            <span className="fs-title">صفحة {full}</span>
-            <div className="fs-zoom">
-              <button type="button" className="icon-btn" onClick={() => setFsZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))} aria-label="تصغير">−</button>
-              <strong>{Math.round(fsZoom * 100)}%</strong>
-              <button type="button" className="icon-btn" onClick={() => setFsZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))} aria-label="تكبير">+</button>
-            </div>
-          </div>
-          <p className="fs-hint">اضغط على أي آية يطلع لك تفسيرها</p>
-          <div className="fs-stage">
-            <div className="fs-page" style={{ transform: `scale(${fsZoom})` }}>
-              <MushafSvg
-                page={full}
-                active={pick}
-                onPickVerse={(s, a) => setPick({ s, a, word: 0, list: fullVerses })}
-              />
+          <button type="button" className="fs-close" onClick={() => setFull(null)} aria-label="إغلاق">✕</button>
+          <p className="fs-hint" key={`hint-${full}`}>اضغط على أي آية يطلع تفسيرها · اسحب لتقليب الصفحات</p>
+          <span className="fs-pos">{full}</span>
+          <div
+            className="fs-pager"
+            onTouchStart={onSwipeStart}
+            onTouchEnd={onSwipeEnd}
+            onMouseDown={onSwipeStart}
+            onMouseUp={onSwipeEnd}
+          >
+            <div className={`fs-track ${fsDir > 0 ? 'to-next' : fsDir < 0 ? 'to-prev' : ''} ${fsZoom > 1 ? 'zoomed' : ''}`}>
+              {fsWindow.map((p, i) => (
+                <div className="fs-slide" key={`fs-${i}-${p || 'none'}`}>
+                  {p ? (
+                    <FsPage
+                      page={p}
+                      meta={meta}
+                      active={pick}
+                      zoom={fsZoom}
+                      onPickVerse={(s2, a2, list) => setPick({ s: s2, a: a2, word: 0, list })}
+                      onDoubleTap={() => setFsZoom((z) => (z > 1 ? 1 : 1.8))}
+                    />
+                  ) : null}
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -130,5 +168,25 @@ export default function SurahView({ n, navigate }) {
         />
       ) : null}
     </section>
+  );
+}
+
+// One page inside the immersive reader: the real mushaf page, full bleed,
+// with its ayahs tappable and a double tap to zoom.
+function FsPage({ page, meta, active, onPickVerse, onDoubleTap }) {
+  const [verses, setVerses] = useState(null);
+  useEffect(() => {
+    if (!meta) return undefined;
+    let alive = true;
+    getPageVerses(meta, page).then((list) => { if (alive) setVerses(list); }).catch(() => {});
+    return () => { alive = false; };
+  }, [meta, page]);
+  return (
+    <div
+      className="fs-page"
+      onDoubleClick={onDoubleTap}
+    >
+      <MushafSvg page={page} active={active} onPickVerse={(s, a) => onPickVerse(s, a, verses)} />
+    </div>
   );
 }
