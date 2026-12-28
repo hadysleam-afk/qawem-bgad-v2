@@ -4,7 +4,7 @@ import { Stars } from './ui.jsx';
 import PageBlock from './PageBlock.jsx';
 import MushafSvg from './MushafSvg.jsx';
 import VerseSheet from './VerseSheet.jsx';
-import { findVerse, getMeta, getPageVerses } from '../lib/quran.js';
+import { findVerse, getMeta, getPageVerses, wordsOf } from '../lib/quran.js';
 
 export default function SurahView({ n, navigate }) {
   const { surahs, surahRatings, pageRatings, setSurahRating } = useStore();
@@ -14,6 +14,7 @@ export default function SurahView({ n, navigate }) {
   const [pick, setPick] = useState(null);
   const [full, setFull] = useState(null);
   const [fsZoom, setFsZoom] = useState(1);
+  const [fsMode, setFsMode] = useState(() => localStorage.getItem('qb2.fsmode') || 'text');
   const [fsDrag, setFsDrag] = useState(0);
   const [fsAnim, setFsAnim] = useState(false);
   const swipe = useRef({ x: 0, y: 0, active: false, horizontal: null });
@@ -21,6 +22,7 @@ export default function SurahView({ n, navigate }) {
 
   useEffect(() => { localStorage.setItem('qb2.zoom', String(zoom)); }, [zoom]);
   useEffect(() => { localStorage.setItem('qb2.mode', mode); }, [mode]);
+  useEffect(() => { localStorage.setItem('qb2.fsmode', fsMode); }, [fsMode]);
   useEffect(() => { document.title = surah ? `${surah.name_ar} — قاوم بجد` : 'قاوم بجد'; }, [surah]);
   useEffect(() => {
     let alive = true;
@@ -32,10 +34,10 @@ export default function SurahView({ n, navigate }) {
   const totalPages = (meta && meta.totalPages) || 604;
   const fsPrevPage = full && full > 1 ? full - 1 : null;
   const fsNextPage = full && full < totalPages ? full + 1 : null;
-  // Slides laid out left-to-right as [next, current, previous]: in an Arabic
-  // mushaf the next page waits on the left and the previous one on the right,
-  // so each page slides in from its own side while the finger drags.
-  const fsWindow = full ? [fsNextPage, full, fsPrevPage] : [];
+  // Slides laid out left-to-right as [previous, current, next]. A finger that
+  // moves right pulls the next page in from the right; a finger that moves left
+  // pulls the previous page in from the left. The page always follows the hand.
+  const fsWindow = full ? [fsPrevPage, full, fsNextPage] : [];
 
   // The reader walks the whole mushaf; only three pages are ever mounted.
   const onSwipeStart = (event) => {
@@ -54,7 +56,7 @@ export default function SurahView({ n, navigate }) {
       swipe.current.horizontal = Math.abs(dx) > Math.abs(dy);
     }
     if (swipe.current.horizontal) {
-      const edge = (dx > 0 && !fsPrevPage) || (dx < 0 && !fsNextPage);
+      const edge = (dx > 0 && !fsNextPage) || (dx < 0 && !fsPrevPage);
       setFsDrag(edge ? dx * 0.25 : dx);
     }
   };
@@ -66,8 +68,8 @@ export default function SurahView({ n, navigate }) {
     const horizontal = swipe.current.horizontal;
     swipe.current.active = false;
     if (!horizontal || fsZoom > 1) { setFsDrag(0); return; }
-    if (dx < -60 && fsNextPage) return commitTurn(1);
-    if (dx > 60 && fsPrevPage) return commitTurn(-1);
+    if (dx > 60 && fsNextPage) return commitTurn(1);
+    if (dx < -60 && fsPrevPage) return commitTurn(-1);
     setFsAnim(true);
     setFsDrag(0);
   };
@@ -76,8 +78,8 @@ export default function SurahView({ n, navigate }) {
     const next = dir > 0 ? fsNextPage : fsPrevPage;
     if (!next) return;
     setFsAnim(true);
-    setFsDrag(dir > 0 ? -window.innerWidth : window.innerWidth);
-    window.setTimeout(() => { setFull(next); setFsDrag(0); setFsAnim(false); }, 190);
+    setFsDrag(dir > 0 ? window.innerWidth : -window.innerWidth);
+    window.setTimeout(() => { setFull(next); setFsDrag(0); setFsAnim(false); }, 300);
   };
 
   useEffect(() => {
@@ -163,6 +165,14 @@ export default function SurahView({ n, navigate }) {
       {full ? (
         <div className="fs-wrap" role="dialog" aria-modal="true" aria-label="قراءة المصحف">
           <button type="button" className="fs-close" onClick={() => { setFull(null); navigate('#/'); }} aria-label="إغلاق">✕</button>
+          <button
+            type="button"
+            className="fs-mode"
+            onClick={() => setFsMode((m) => (m === 'text' ? 'image' : 'text'))}
+            aria-label={fsMode === 'text' ? 'اعرض صورة الصفحة' : 'اعرض نص الصفحة'}
+          >
+            {fsMode === 'text' ? 'صورة' : 'نص'}
+          </button>
           <div className="fs-info">
             <span>الجزء {juzOfPage(full)}</span>
             <span>{full}</span>
@@ -192,6 +202,7 @@ export default function SurahView({ n, navigate }) {
                       onPickVerse={(s2, a2, list) => setPick({ s: s2, a: a2, word: 0, list })}
                       onDoubleTap={() => setFsZoom((z) => (z > 1 ? 1 : 1.6))}
                       zoom={fsZoom}
+                      mode={fsMode}
                     />
                   ) : null}
                 </div>
@@ -216,7 +227,7 @@ export default function SurahView({ n, navigate }) {
 
 // One page inside the immersive reader: the real mushaf page, full bleed,
 // with its ayahs tappable and a double tap to zoom.
-function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom }) {
+function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom, mode }) {
   const [verses, setVerses] = useState(null);
   useEffect(() => {
     if (!meta) return undefined;
@@ -233,12 +244,52 @@ function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom }) {
     if (!meta) return;
     getPageVerses(meta, page).then((list) => onPickVerse(s, a, list)).catch(() => {});
   };
+  if (mode === 'text') {
+    return (
+      <div className="fs-page fs-page-text">
+        <FsText
+          verses={verses}
+          active={active}
+          onPickWord={(s, a, word) => onPickVerse(s, a, verses, word)}
+        />
+      </div>
+    );
+  }
   return (
     <div
       className={`fs-page ${zoom > 1 ? 'zoomed' : ''}`}
       onDoubleClick={onDoubleTap}
     >
       <MushafSvg page={page} active={active} onPickVerse={pickVerse} />
+    </div>
+  );
+}
+
+// The reader's text page: the same words as the printed page, set large enough
+// to read from a phone at arm's length, filling the screen from top to bottom.
+function FsText({ verses, active, onPickWord }) {
+  if (!verses) return <div className="fs-text-loading">…</div>;
+  if (!verses.length) return <div className="fs-text-loading">الصفحة مش موجودة.</div>;
+  return (
+    <div className="fs-text">
+      {verses.map((verse) => (
+        <p key={`${verse.s}:${verse.a}`} className="q-verse fs-verse">
+          {verse.a === 1 ? <span className="fs-surah">{verse.suraName}</span> : null}
+          {wordsOf(verse).map((part, i) => (part.gap ? (
+            <span key={`g${i}`}>{part.gap}</span>
+          ) : (
+            <button
+              key={`w${part.n}`}
+              type="button"
+              className={`q-word${active && active.s === verse.s && active.a === verse.a && active.word === part.n ? ' is-picked' : ''}`}
+              onClick={() => onPickWord(verse.s, verse.a, part.n)}
+            >
+              {part.text}
+            </button>
+          )))}
+          <span className="q-ayah">{verse.a}</span>
+        </p>
+      ))}
     </div>
   );
 }
