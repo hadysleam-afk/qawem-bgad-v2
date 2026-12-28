@@ -621,7 +621,7 @@ html { scroll-padding-top: 130px; }
 .tr-toggle { border-color: rgba(20, 80, 52, .2); color: #145034; }
 
 /* reader: the printed page on the dark green, with a slim top bar */
-.fs-wrap { background: #0b1f19; }
+.fs-wrap { background: #0b1f19; position: fixed; inset: 0; }
 .fs-topbar {
   position: fixed; top: 0; left: 0; right: 0; z-index: 7;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -640,11 +640,12 @@ html { scroll-padding-top: 130px; }
   color: #e9dcb6; opacity: 1; font-size: 12px; border-radius: 10px;
 }
 .fs-hint {
-  position: fixed; top: 62px; left: 0; right: 0; z-index: 5; margin: 0;
-  text-align: center; color: #b9ad8c; font-size: 13px; pointer-events: none;
+  position: absolute; top: 64px; left: 0; right: 0; z-index: 5; margin: 0; width: 100%;
+  text-align: center; color: #b9ad8c; font-size: 13px; pointer-events: none; background: none;
 }
 .fs-pager { position: absolute; top: 96px; bottom: 0; left: 0; right: 0; overflow: hidden; touch-action: pan-y; }
 .fs-slide { align-items: flex-start; overflow-y: auto; }
-.fs-page { min-height: 0; padding: 0; }
+.fs-page { min-height: 0; padding: 0 6px; }
 .fs-page .page-svg { width: 100%; height: auto; }
-.fs-page .page-svg svg { width: calc(100% * var(--fs-zoom, 1)); max-width: none; height: auto; background: #fdf6e7; }
+.fs-page .page-svg svg { width: 100%; max-width: 100%; height: auto; background: #fdf6e7; }
+.fs-page.zoomed .page-svg { width: calc(100% * var(--fs-zoom, 1)); max-width: none; overflow-x: auto; }
