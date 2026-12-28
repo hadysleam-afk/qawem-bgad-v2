@@ -532,3 +532,8 @@ html { scroll-padding-top: 130px; }
   background: linear-gradient(#f8efdc, rgba(248, 239, 220, 0)); pointer-events: none;
 }
 .fs-close { background: rgba(0, 0, 0, .06); color: #6d6249; opacity: .3; top: auto; bottom: 10px; inset-inline-start: 10px; }
+
+/* reader: the page fills the width; the page image is 345x550 so any zoom past
+   the width starts cutting the words themselves, which is never acceptable */
+.fs-slide { overflow: hidden; }
+.fs-page .page-svg svg { flex: 0 0 auto; width: 100%; height: auto; }

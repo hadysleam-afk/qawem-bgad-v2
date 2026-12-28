@@ -32,7 +32,10 @@ export default function SurahView({ n, navigate }) {
   const totalPages = (meta && meta.totalPages) || 604;
   const fsPrevPage = full && full > 1 ? full - 1 : null;
   const fsNextPage = full && full < totalPages ? full + 1 : null;
-  const fsWindow = full ? [fsPrevPage, full, fsNextPage] : [];
+  // Slides laid out left-to-right as [next, current, previous]: in an Arabic
+  // mushaf the next page waits on the left and the previous one on the right,
+  // so each page slides in from its own side while the finger drags.
+  const fsWindow = full ? [fsNextPage, full, fsPrevPage] : [];
 
   // The reader walks the whole mushaf; only three pages are ever mounted.
   const onSwipeStart = (event) => {
@@ -177,7 +180,7 @@ export default function SurahView({ n, navigate }) {
           >
             <div
               className={`fs-track ${fsAnim ? 'animating' : ''}`}
-              style={{ transform: `translateX(calc(-100vw + ${fsDrag}px))` }}
+              style={{ transform: `translateX(calc(-100vw - ${fsDrag}px))` }}
             >
               {fsWindow.map((p, i) => (
                 <div className="fs-slide" key={`fs-${i}-${p || 'none'}`}>
