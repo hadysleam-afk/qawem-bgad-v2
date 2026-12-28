@@ -16,13 +16,13 @@ export default function SurahView({ n, navigate }) {
   const [full, setFull] = useState(null);
   const [fsZoom, setFsZoom] = useState(1);
   // The printed page is the reader; the text page is the optional second way.
-  const [fsMode, setFsMode] = useState(() => localStorage.getItem('qb2.fsmode3') || 'text');
+  const [fsMode, setFsMode] = useState(() => localStorage.getItem('qb2.fsmode4') || 'image');
   const swipe = useRef({ x: 0, y: 0, active: false, horizontal: null });
   const surah = surahs.find((s) => s.n === n);
 
   useEffect(() => { localStorage.setItem('qb2.zoom', String(zoom)); }, [zoom]);
   useEffect(() => { localStorage.setItem('qb2.mode', mode); }, [mode]);
-  useEffect(() => { localStorage.setItem('qb2.fsmode3', fsMode); }, [fsMode]);
+  useEffect(() => { localStorage.setItem('qb2.fsmode4', fsMode); }, [fsMode]);
   useEffect(() => { document.title = surah ? `${surah.name_ar} — قاوم بجد` : 'قاوم بجد'; }, [surah]);
   useEffect(() => {
     let alive = true;
@@ -194,21 +194,26 @@ export default function SurahView({ n, navigate }) {
       {full ? (
         <div className="fs-wrap" role="dialog" aria-modal="true" aria-label="قراءة المصحف">
           <button type="button" className="fs-close" onClick={() => { setFull(null); navigate('#/'); }} aria-label="إغلاق">✕</button>
-          <button
-            type="button"
-            className="fs-mode"
-            onClick={() => setFsMode((m) => (m === 'text' ? 'image' : 'text'))}
-            aria-label={fsMode === 'text' ? 'اعرض صورة الصفحة' : 'اعرض نص الصفحة'}
-          >
-            {fsMode === 'text' ? 'صورة' : 'نص'}
-          </button>
-          <div className="fs-info">
-            <span>الجزء {juzOfPage(full)}</span>
-            <span>{full}</span>
-            <span>{pageSurahName(full)}</span>
+          <div className="fs-topbar">
+            <button type="button" className="fs-x" onClick={() => { setFull(null); navigate('#/'); }} aria-label="إغلاق">✕</button>
+            <div className="fs-zoom">
+              <button type="button" onClick={() => setFsZoom((z) => Math.max(1, Math.round((z - 0.25) * 100) / 100))} aria-label="تصغير">−</button>
+              <span>{Math.round(fsZoom * 100)}%</span>
+              <button type="button" onClick={() => setFsZoom((z) => Math.min(3, Math.round((z + 0.25) * 100) / 100))} aria-label="تكبير">+</button>
+            </div>
+            <span className="fs-page-no">صفحة {full}</span>
+            <button
+              type="button"
+              className="fs-mode"
+              onClick={() => setFsMode((m) => (m === 'text' ? 'image' : 'text'))}
+            >
+              {fsMode === 'text' ? 'الصورة' : 'النص'}
+            </button>
           </div>
+          <p className="fs-hint">اضغط على أي آية يطلع لك تفسيرها</p>
           <div
             className="fs-pager"
+            style={{ '--fs-zoom': fsZoom }}
             onTouchStart={onSwipeStart}
             onTouchMove={onSwipeMove}
             onTouchEnd={onSwipeEnd}
