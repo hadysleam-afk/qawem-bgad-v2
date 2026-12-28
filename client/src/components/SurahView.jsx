@@ -320,13 +320,17 @@ function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom, mode }) {
       </div>
     );
   }
+  const scale = Math.max(0.5, Math.min(4, Number(zoom) || 1));
+  const paperStyle = paperSize
+    ? { width: Math.round(paperSize.w * scale), height: Math.round(paperSize.h * scale) }
+    : undefined;
   return (
     <div
-      className={`fs-page ${zoom > 1 ? 'zoomed' : ''}`}
+      className={`fs-page ${scale > 1 ? 'zoomed' : ''}`}
       onDoubleClick={onDoubleTap}
       ref={fitRef}
     >
-      <div className="fs-paper" style={paperSize ? { width: paperSize.w, height: paperSize.h } : undefined}>
+      <div className="fs-paper" style={paperStyle}>
         <MushafSvg page={page} active={active} onPickVerse={pickVerse} />
       </div>
     </div>

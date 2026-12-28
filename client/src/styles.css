@@ -676,3 +676,9 @@ html { scroll-padding-top: 130px; }
 
 /* a little breathing room so the page never touches the screen edge */
 .fs-page { padding: 10px 6px !important; }
+
+/* zoom: the paper grows past the frame and the frame scrolls, so + and - move the page */
+.fs-page.zoomed { overflow: auto; align-items: flex-start; justify-content: flex-start; }
+.fs-page .fs-paper { flex: 0 0 auto; margin: auto; }
+/* the ink is the artwork's own colour: no multiply, so the dots keep the letters' tone */
+.fs-page .fs-paper .page-svg svg { mix-blend-mode: normal; }
