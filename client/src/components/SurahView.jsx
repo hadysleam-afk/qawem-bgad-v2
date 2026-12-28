@@ -3,6 +3,7 @@ import { useStore, surahPages, surahSummary } from '../store.jsx';
 import { Stars } from './ui.jsx';
 import PageBlock from './PageBlock.jsx';
 import MushafSvg from './MushafSvg.jsx';
+import ReaderPage from './ReaderPage.jsx';
 import VerseSheet from './VerseSheet.jsx';
 import { findVerse, getMeta, getPageVerses, wordsOf } from '../lib/quran.js';
 
@@ -14,15 +15,14 @@ export default function SurahView({ n, navigate }) {
   const [pick, setPick] = useState(null);
   const [full, setFull] = useState(null);
   const [fsZoom, setFsZoom] = useState(1);
-  const [fsMode, setFsMode] = useState(() => localStorage.getItem('qb2.fsmode') || 'text');
-  const [fsDrag, setFsDrag] = useState(0);
-  const [fsAnim, setFsAnim] = useState(false);
+  // The printed page is the reader; the text page is the optional second way.
+  const [fsMode, setFsMode] = useState(() => localStorage.getItem('qb2.fsmode3') || 'text');
   const swipe = useRef({ x: 0, y: 0, active: false, horizontal: null });
   const surah = surahs.find((s) => s.n === n);
 
   useEffect(() => { localStorage.setItem('qb2.zoom', String(zoom)); }, [zoom]);
   useEffect(() => { localStorage.setItem('qb2.mode', mode); }, [mode]);
-  useEffect(() => { localStorage.setItem('qb2.fsmode', fsMode); }, [fsMode]);
+  useEffect(() => { localStorage.setItem('qb2.fsmode3', fsMode); }, [fsMode]);
   useEffect(() => { document.title = surah ? `${surah.name_ar} — قاوم بجد` : 'قاوم بجد'; }, [surah]);
   useEffect(() => {
     let alive = true;
@@ -40,46 +40,75 @@ export default function SurahView({ n, navigate }) {
   const fsWindow = full ? [fsPrevPage, full, fsNextPage] : [];
 
   // The reader walks the whole mushaf; only three pages are ever mounted.
+  // The strip is moved straight on the DOM while the finger is down, so a drag
+  // never re-renders React and stays smooth on a mid-range phone.
+  const trackRef = useRef(null);
+  const drag = useRef({ active: false, x: 0, y: 0, horizontal: null });
+
+  const vw = () => window.innerWidth;
+
+  const placeTrack = (x, animate) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.style.transition = animate ? 'transform .28s cubic-bezier(.22,1,.36,1)' : 'none';
+    el.style.transform = `translate3d(${x}px,0,0)`;
+  };
+
+  useEffect(() => {
+    if (full) placeTrack(-vw(), false);
+  }, [full]);
+
   const onSwipeStart = (event) => {
     const point = event.touches ? event.touches[0] : event;
-    swipe.current = { x: point.clientX, y: point.clientY, active: true, horizontal: null };
-    setFsAnim(false);
+    drag.current = { active: true, x: point.clientX, y: point.clientY, horizontal: null };
   };
 
   const onSwipeMove = (event) => {
-    if (!swipe.current.active || fsZoom > 1) return;
+    const d = drag.current;
+    if (!d.active || fsZoom > 1) return;
     const point = event.touches ? event.touches[0] : event;
-    const dx = point.clientX - swipe.current.x;
-    const dy = point.clientY - swipe.current.y;
-    if (swipe.current.horizontal === null) {
+    const dx = point.clientX - d.x;
+    const dy = point.clientY - d.y;
+    if (d.horizontal === null) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      swipe.current.horizontal = Math.abs(dx) > Math.abs(dy);
+      d.horizontal = Math.abs(dx) > Math.abs(dy);
     }
-    if (swipe.current.horizontal) {
-      const edge = (dx > 0 && !fsNextPage) || (dx < 0 && !fsPrevPage);
-      setFsDrag(edge ? dx * 0.25 : dx);
-    }
+    if (!d.horizontal) return;
+    const edge = (dx > 0 && !fsNextPage) || (dx < 0 && !fsPrevPage);
+    placeTrack(-vw() - (edge ? dx * 0.25 : dx), false);
   };
 
   const onSwipeEnd = (event) => {
-    if (!swipe.current.active) return;
+    const d = drag.current;
+    if (!d.active) return;
+    d.active = false;
     const point = event.changedTouches ? event.changedTouches[0] : event;
-    const dx = point.clientX - swipe.current.x;
-    const horizontal = swipe.current.horizontal;
-    swipe.current.active = false;
-    if (!horizontal || fsZoom > 1) { setFsDrag(0); return; }
-    if (dx > 60 && fsNextPage) return commitTurn(1);
-    if (dx < -60 && fsPrevPage) return commitTurn(-1);
-    setFsAnim(true);
-    setFsDrag(0);
+    const dx = point.clientX - d.x;
+    if (d.horizontal && fsZoom <= 1) {
+      if (dx > 60 && fsNextPage) return commitTurn(1);
+      if (dx < -60 && fsPrevPage) return commitTurn(-1);
+    }
+    return placeTrack(-vw(), true);
   };
 
   const commitTurn = (dir) => {
     const next = dir > 0 ? fsNextPage : fsPrevPage;
-    if (!next) return;
-    setFsAnim(true);
-    setFsDrag(dir > 0 ? window.innerWidth : -window.innerWidth);
-    window.setTimeout(() => { setFull(next); setFsDrag(0); setFsAnim(false); }, 300);
+    if (!next) return undefined;
+    const el = trackRef.current;
+    const width = vw();
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      placeTrack(-width, false);
+      setFull(next);
+    };
+    if (!el) { setFull(next); return undefined; }
+    el.style.transition = 'transform .28s cubic-bezier(.22,1,.36,1)';
+    el.style.transform = `translate3d(${dir > 0 ? -2 * width : 0}px,0,0)`;
+    el.addEventListener('transitionend', finish, { once: true });
+    window.setTimeout(finish, 380);
+    return undefined;
   };
 
   useEffect(() => {
@@ -188,10 +217,7 @@ export default function SurahView({ n, navigate }) {
             onMouseUp={onSwipeEnd}
             onMouseLeave={onSwipeEnd}
           >
-            <div
-              className={`fs-track ${fsAnim ? 'animating' : ''}`}
-              style={{ transform: `translateX(calc(-100vw - ${fsDrag}px))` }}
-            >
+            <div className="fs-track" ref={trackRef}>
               {fsWindow.map((p, i) => (
                 <div className="fs-slide" key={`fs-${i}-${p || 'none'}`}>
                   {p ? (
@@ -247,11 +273,7 @@ function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom, mode }) {
   if (mode === 'text') {
     return (
       <div className="fs-page fs-page-text">
-        <FsText
-          verses={verses}
-          active={active}
-          onPickWord={(s, a, word) => onPickVerse(s, a, verses, word)}
-        />
+        <ReaderPage page={page} meta={meta} onPickVerse={(s, a) => onPickVerse(s, a, verses, 0)} />
       </div>
     );
   }
@@ -261,36 +283,6 @@ function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom, mode }) {
       onDoubleClick={onDoubleTap}
     >
       <MushafSvg page={page} active={active} onPickVerse={pickVerse} />
-    </div>
-  );
-}
-
-// The reader's text page: the same words as the printed page, set large enough
-// to read from a phone at arm's length, filling the screen from top to bottom.
-function FsText({ verses, active, onPickWord }) {
-  if (!verses) return <div className="fs-text-loading">…</div>;
-  if (!verses.length) return <div className="fs-text-loading">الصفحة مش موجودة.</div>;
-  return (
-    <div className="fs-text">
-      {verses.map((verse) => (
-        <p key={`${verse.s}:${verse.a}`} className="q-verse fs-verse">
-          {verse.a === 1 ? <span className="fs-surah">{verse.suraName}</span> : null}
-          {wordsOf(verse).map((part, i) => (part.gap ? (
-            <span key={`g${i}`}>{part.gap}</span>
-          ) : (
-            <button
-              key={`w${part.n}`}
-              type="button"
-              className={`q-word${active && active.s === verse.s && active.a === verse.a && active.word === part.n ? ' is-picked' : ''}`}
-              onClick={() => onPickWord(verse.s, verse.a, part.n)}
-            >
-              {part.text}
-            </button>
-          )))}
-          {'\u00a0'}
-          <span className="q-ayah">{verse.a}</span>
-        </p>
-      ))}
     </div>
   );
 }

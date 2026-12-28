@@ -16,6 +16,12 @@
   src: url('/fonts/amiri-quran.woff2') format('woff2');
   font-display: swap;
 }
+/* the same mushaf hand, with the harakat drawn in their own colour */
+@font-face {
+  font-family: 'Amiri Quran Colored';
+  src: url('/fonts/amiri-quran-colored.woff2') format('woff2');
+  font-display: swap;
+}
 
 :root {
   --bg: #0b1f19;
@@ -559,3 +565,56 @@ html { scroll-padding-top: 130px; }
 /* a turn that follows the hand and settles without a jolt */
 .fs-track.animating { transition: transform .3s cubic-bezier(.22, 1, .36, 1); will-change: transform; }
 
+
+/* the reader's printed page: text laid out 15 lines to a page */
+.mp-page { width: 100%; height: 100%; background: #f8efdc; display: flex; flex-direction: column; padding: 6px 7px 8px; }
+.mp-frame {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center;
+  background: #fbf3e0; border: 2px solid #145034; border-radius: 12px;
+  padding: 8px 11px; overflow: hidden;
+}
+.mp-line {
+  flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: space-between;
+  direction: rtl; white-space: nowrap; overflow: visible;
+  font-family: 'Amiri Quran Colored', 'Amiri Quran', serif;
+  font-size: 18px; line-height: 1.55; color: #16281f;
+}
+.mp-loading { color: #6d6249; font-size: 14px; text-align: center; }
+.mp-word { font: inherit; color: inherit; background: none; border: 0; padding: 0 0.02em; cursor: pointer; }
+.mp-word:active { background: rgba(154, 111, 29, .16); border-radius: 4px; }
+.mp-ayah {
+  flex: 0 0 auto; display: inline-grid; place-items: center;
+  width: 1.7em; height: 1.7em; border-radius: 50%;
+  border: 1.5px solid rgba(20, 80, 52, .6); background: rgba(20, 80, 52, .08);
+  color: #145034; font-family: 'Cairo', sans-serif; font-size: .55em; font-weight: 700;
+  line-height: 1; padding: 0;
+}
+.mp-line-bar { justify-content: center; }
+.mp-bar {
+  width: 100%; text-align: center; border-radius: 7px; padding: .1em 1em;
+  background: #145034; color: #f6eed6; font-family: 'Cairo', sans-serif;
+  font-size: .58em; font-weight: 700; letter-spacing: .02em;
+}
+.mp-line-basmala { justify-content: center; font-size: calc(var(--mp-fs, 18px) * .88); }
+.mp-basmala { color: #145034; }
+
+/* the tafsir sheet, on the same paper as the page */
+.sheet-wrap .sheet-backdrop { animation: sheet-fade .22s ease-out both; }
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+.sheet {
+  background: #fbf3e0; color: #1f2a24; border-color: rgba(20, 80, 52, .18);
+  animation: sheet-rise .28s cubic-bezier(.22, 1, .36, 1) both;
+}
+.sheet-head { border-bottom-color: rgba(20, 80, 52, .14); }
+.sheet-title { color: #145034; }
+.sheet-sub { color: #6d6249; }
+.sheet-sub b { color: #145034; font-family: 'Amiri Quran Colored', 'Amiri Quran', serif; }
+.sheet-close { background: rgba(20, 80, 52, .07); border-color: rgba(20, 80, 52, .18); color: #145034; }
+.sheet-verse {
+  font-family: 'Amiri Quran Colored', 'Amiri Quran', serif; font-size: 25px; line-height: 2.1;
+  background: #fdf8ea; color: #16281f; box-shadow: inset 0 0 0 1px rgba(20, 80, 52, .16);
+}
+.vblock h4 { color: #145034; }
+.vblock-ar { font-family: 'Amiri Quran', serif; font-size: 19px; line-height: 2.05; color: #1f2a24; }
+.vblock { border-top-color: rgba(20, 80, 52, .12); }
+.tr-toggle { border-color: rgba(20, 80, 52, .2); color: #145034; }
