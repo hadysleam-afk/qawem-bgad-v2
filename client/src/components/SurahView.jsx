@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useStore, surahPages, surahSummary } from '../store.jsx';
-import { Stars } from './ui.jsx';
+import { Stars, pageImage } from './ui.jsx';
 import PageBlock from './PageBlock.jsx';
 import MushafSvg from './MushafSvg.jsx';
 import ReaderPage from './ReaderPage.jsx';
@@ -55,8 +55,23 @@ export default function SurahView({ n, navigate }) {
   };
 
   useEffect(() => {
-    if (full) placeTrack(-vw(), false);
+    if (!full) return undefined;
+    const html = document.documentElement;
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    const reset = () => { window.scrollTo(0, 0); html.scrollLeft = 0; document.body.scrollLeft = 0; };
+    reset();
+    requestAnimationFrame(reset);
+    placeTrack(-vw(), false);
+    return () => { html.style.overflow = ''; document.body.style.overflow = ''; };
   }, [full]);
+
+  useEffect(() => {
+    if (!full) return;
+    [fsPrevPage, fsNextPage].forEach((p) => {
+      if (p) { const img = new Image(); img.src = pageImage(p); }
+    });
+  }, [full, fsPrevPage, fsNextPage]);
 
   const onSwipeStart = (event) => {
     const point = event.touches ? event.touches[0] : event;
@@ -74,8 +89,8 @@ export default function SurahView({ n, navigate }) {
       d.horizontal = Math.abs(dx) > Math.abs(dy);
     }
     if (!d.horizontal) return;
-    const edge = (dx > 0 && !fsNextPage) || (dx < 0 && !fsPrevPage);
-    placeTrack(-vw() - (edge ? dx * 0.25 : dx), false);
+    const edge = (dx < 0 && !fsNextPage) || (dx > 0 && !fsPrevPage);
+    placeTrack(-vw() + (edge ? dx * 0.25 : dx), false);
   };
 
   const onSwipeEnd = (event) => {
@@ -85,8 +100,8 @@ export default function SurahView({ n, navigate }) {
     const point = event.changedTouches ? event.changedTouches[0] : event;
     const dx = point.clientX - d.x;
     if (d.horizontal && fsZoom <= 1) {
-      if (dx > 60 && fsNextPage) return commitTurn(1);
-      if (dx < -60 && fsPrevPage) return commitTurn(-1);
+      if (dx < -60 && fsNextPage) return commitTurn(1);
+      if (dx > 60 && fsPrevPage) return commitTurn(-1);
     }
     return placeTrack(-vw(), true);
   };
@@ -193,7 +208,6 @@ export default function SurahView({ n, navigate }) {
 
       {full ? (
         <div className="fs-wrap" role="dialog" aria-modal="true" aria-label="قراءة المصحف">
-          <button type="button" className="fs-close" onClick={() => { setFull(null); navigate('#/'); }} aria-label="إغلاق">✕</button>
           <div className="fs-topbar">
             <button type="button" className="fs-x" onClick={() => { setFull(null); navigate('#/'); }} aria-label="إغلاق">✕</button>
             <div className="fs-zoom">
@@ -202,15 +216,7 @@ export default function SurahView({ n, navigate }) {
               <button type="button" onClick={() => setFsZoom((z) => Math.min(3, Math.round((z + 0.25) * 100) / 100))} aria-label="تكبير">+</button>
             </div>
             <span className="fs-page-no">صفحة {full}</span>
-            <button
-              type="button"
-              className="fs-mode"
-              onClick={() => setFsMode((m) => (m === 'text' ? 'image' : 'text'))}
-            >
-              {fsMode === 'text' ? 'الصورة' : 'النص'}
-            </button>
           </div>
-          <p className="fs-hint">اضغط على أي آية يطلع لك تفسيرها</p>
           <div
             className="fs-pager"
             style={{ '--fs-zoom': fsZoom }}
@@ -260,6 +266,38 @@ export default function SurahView({ n, navigate }) {
 // with its ayahs tappable and a double tap to zoom.
 function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom, mode }) {
   const [verses, setVerses] = useState(null);
+  // The printed page is 345x550; size it to whichever of the two the screen
+  // runs out of first, so the whole page always fits and nothing is cut.
+  const fitRef = useRef(null);
+  const [paperSize, setPaperSize] = useState(null);
+  useLayoutEffect(() => {
+    const el = fitRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const w = el.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+      const h = el.clientHeight - parseFloat(cs.paddingTop || 0) - parseFloat(cs.paddingBottom || 0);
+      if (!w || !h) return;
+      const s = Math.min(w / 345, h / 550);
+      setPaperSize({ w: Math.round(345 * s), h: Math.round(550 * s) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const t1 = requestAnimationFrame(measure);
+    const t2 = setTimeout(measure, 120);
+    const t3 = setTimeout(measure, 400);
+    window.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(t1);
+      clearTimeout(t2);
+      clearTimeout(t3);
+      window.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
+    };
+  }, []);
   useEffect(() => {
     if (!meta) return undefined;
     let alive = true;
@@ -286,8 +324,11 @@ function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom, mode }) {
     <div
       className={`fs-page ${zoom > 1 ? 'zoomed' : ''}`}
       onDoubleClick={onDoubleTap}
+      ref={fitRef}
     >
-      <MushafSvg page={page} active={active} onPickVerse={pickVerse} />
+      <div className="fs-paper" style={paperSize ? { width: paperSize.w, height: paperSize.h } : undefined}>
+        <MushafSvg page={page} active={active} onPickVerse={pickVerse} />
+      </div>
     </div>
   );
 }
