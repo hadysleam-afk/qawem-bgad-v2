@@ -3,7 +3,7 @@ import { pageImage } from './ui.jsx';
 
 // The real mushaf page, inlined so its own ayah areas (ayahPolygon, carrying
 // surah + ayah) become tap targets. Falls back to a plain image if inlining fails.
-export default function MushafSvg({ page, active, onPickVerse, onReady }) {
+export default function MushafSvg({ page, active, onPickVerse, onReady, onTapPage, interactive = true }) {
   const holder = useRef(null);
   const [html, setHtml] = useState('');
   const [failed, setFailed] = useState(false);
@@ -40,10 +40,12 @@ export default function MushafSvg({ page, active, onPickVerse, onReady }) {
 
   const onClick = (event) => {
     const poly = event.target.closest ? event.target.closest('.ayahPolygon') : null;
-    if (!poly) return;
-    const s = Number(poly.getAttribute('surah'));
-    const a = Number(poly.getAttribute('ayah'));
-    if (s && a) onPickVerse(s, a);
+    if (poly && interactive) {
+      const s = Number(poly.getAttribute('surah'));
+      const a = Number(poly.getAttribute('ayah'));
+      if (s && a) { onPickVerse?.(s, a); return; }
+    }
+    onTapPage?.();
   };
 
   if (failed) {

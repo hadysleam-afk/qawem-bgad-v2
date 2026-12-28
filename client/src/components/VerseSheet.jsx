@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { wordsOf } from '../lib/quran.js';
 
 export default function VerseSheet({ verse, meta, pick, onPickWord, onClose }) {
   const closeRef = useRef(null);
+  const [showTr, setShowTr] = useState(false);
 
   useEffect(() => {
     const onKey = (event) => { if (event.key === 'Escape') onClose(); };
@@ -27,7 +28,17 @@ export default function VerseSheet({ verse, meta, pick, onPickWord, onClose }) {
               {hasWord ? <>الكلمة المختارة: <b>{word}</b></> : 'اضغط على أي كلمة في الآية تحت عشان تختارها'}
             </p>
           </div>
-          <button ref={closeRef} type="button" className="sheet-close" onClick={onClose} aria-label="إغلاق">✕</button>
+          <div className="sheet-actions">
+            <button
+              type="button"
+              className={`tr-toggle ${showTr ? 'on' : ''}`}
+              onClick={() => setShowTr((v) => !v)}
+              aria-pressed={showTr}
+            >
+              ترجمة
+            </button>
+            <button ref={closeRef} type="button" className="sheet-close" onClick={onClose} aria-label="إغلاق">✕</button>
+          </div>
         </header>
 
         <div className="sheet-body">
@@ -53,17 +64,17 @@ export default function VerseSheet({ verse, meta, pick, onPickWord, onClose }) {
             <p className="v-attr" dir="rtl">{src.arabic_yaseer.attribution}</p>
           </section>
 
-          <section className="vblock" dir="ltr">
+          {showTr ? (<section className="vblock" dir="ltr">
             <h4>Rowwad Translation Center (English)</h4>
             <p className="vblock-en">{verse.rw}</p>
             <p className="v-attr" dir="ltr">{src.english_rwwad.displayName}, version {src.english_rwwad.version}. Source: QuranEnc.com</p>
-          </section>
+          </section>) : null}
 
-          <section className="vblock" dir="ltr">
+          {showTr ? (<section className="vblock" dir="ltr">
             <h4>Noor International Center (English)</h4>
             <p className="vblock-en">{verse.sh}</p>
             <p className="v-attr" dir="ltr">{src.english_saheeh.displayName}, version {src.english_saheeh.version}. Source: QuranEnc.com</p>
-          </section>
+          </section>) : null}
 
           <p className="sheet-source">النصوص معروضة كما وردت في المصدر دون تعديل. المصدر: QuranEnc.com</p>
         </div>

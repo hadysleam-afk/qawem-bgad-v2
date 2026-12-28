@@ -12,7 +12,7 @@ function juzOf(page) {
   return juz;
 }
 
-export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, onPickWord }) {
+export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, onPickWord, onOpenPage }) {
   const { pageRatings, setPageRating } = useStore();
   const entry = pageRatings[String(page)] || { s: 0, n: '' };
   const [note, setNote] = useState(entry.n || '');
@@ -59,8 +59,9 @@ export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, o
             <MushafSvg
               page={page}
               active={pick}
+              interactive={false}
               onReady={() => setReady(true)}
-              onPickVerse={(s, a) => onPickVerse(s, a, verses)}
+              onTapPage={() => onOpenPage?.(page)}
             />
           )}
         </div>

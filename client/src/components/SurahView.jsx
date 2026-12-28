@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore, surahPages, surahSummary } from '../store.jsx';
 import { Stars } from './ui.jsx';
 import PageBlock from './PageBlock.jsx';
+import MushafSvg from './MushafSvg.jsx';
 import VerseSheet from './VerseSheet.jsx';
-import { findVerse, getMeta } from '../lib/quran.js';
+import { findVerse, getMeta, getPageVerses } from '../lib/quran.js';
 
 export default function SurahView({ n, navigate }) {
   const { surahs, surahRatings, pageRatings, setSurahRating } = useStore();
@@ -11,6 +12,9 @@ export default function SurahView({ n, navigate }) {
   const [mode, setMode] = useState(() => localStorage.getItem('qb2.mode') || 'mushaf');
   const [meta, setMeta] = useState(null);
   const [pick, setPick] = useState(null);
+  const [full, setFull] = useState(null);
+  const [fullVerses, setFullVerses] = useState(null);
+  const [fsZoom, setFsZoom] = useState(1);
   const surah = surahs.find((s) => s.n === n);
 
   useEffect(() => { localStorage.setItem('qb2.zoom', String(zoom)); }, [zoom]);
@@ -21,6 +25,14 @@ export default function SurahView({ n, navigate }) {
     getMeta().then((m) => { if (alive) setMeta(m); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    if (!full || !meta) return undefined;
+    let alive = true;
+    setFullVerses(null);
+    getPageVerses(meta, full).then((list) => { if (alive) setFullVerses(list); }).catch(() => {});
+    return () => { alive = false; };
+  }, [full, meta]);
 
   if (!surah) return <p className="muted center">السورة مش موجودة.</p>;
   const summary = surahSummary(surah, pageRatings, surahRatings);
@@ -58,9 +70,9 @@ export default function SurahView({ n, navigate }) {
       </div>
 
       {mode === 'text' ? (
-        <p className="mode-hint">اضغط على أي كلمة في الآية يطلع لك تفسير الآية وترجمتها، والكلمة تتظلل.</p>
+        <p className="mode-hint">اضغط على أي كلمة في الآية يطلع لك تفسيرها، والكلمة تتظلل.</p>
       ) : (
-        <p className="mode-hint">اضغط على أي آية في الصفحة يطلع لك تفسيرها وترجمتها، أو حوّل إلى «وضع النص» لتضغط على أي كلمة.</p>
+        <p className="mode-hint">اضغط على الصفحة تفتحها ملء الشاشة، وجوّاها اضغط على أي آية يطلع لك تفسيرها.</p>
       )}
 
       <div className="pages">
@@ -74,6 +86,7 @@ export default function SurahView({ n, navigate }) {
             pick={pick}
             onPickVerse={(s, a, list) => setPick({ s, a, word: 0, list })}
             onPickWord={(s, a, word, list) => setPick({ s, a, word, list })}
+            onOpenPage={(p) => { setFsZoom(1); setFull(p); }}
           />
         ))}
       </div>
@@ -82,6 +95,30 @@ export default function SurahView({ n, navigate }) {
         {prev ? <button type="button" className="ghost-btn" onClick={() => navigate(`#/surah/${prev.n}`)}>→ {prev.name_ar}</button> : <span />}
         {next ? <button type="button" className="ghost-btn" onClick={() => navigate(`#/surah/${next.n}`)}>{next.name_ar} ←</button> : <span />}
       </div>
+
+      {full ? (
+        <div className="fs-wrap" role="dialog" aria-modal="true" aria-label={`صفحة ${full} ملء الشاشة`}>
+          <div className="fs-bar">
+            <button type="button" className="icon-btn" onClick={() => setFull(null)} aria-label="إغلاق">✕</button>
+            <span className="fs-title">صفحة {full}</span>
+            <div className="fs-zoom">
+              <button type="button" className="icon-btn" onClick={() => setFsZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))} aria-label="تصغير">−</button>
+              <strong>{Math.round(fsZoom * 100)}%</strong>
+              <button type="button" className="icon-btn" onClick={() => setFsZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))} aria-label="تكبير">+</button>
+            </div>
+          </div>
+          <p className="fs-hint">اضغط على أي آية يطلع لك تفسيرها</p>
+          <div className="fs-stage">
+            <div className="fs-page" style={{ transform: `scale(${fsZoom})` }}>
+              <MushafSvg
+                page={full}
+                active={pick}
+                onPickVerse={(s, a) => setPick({ s, a, word: 0, list: fullVerses })}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {verse ? (
         <VerseSheet
