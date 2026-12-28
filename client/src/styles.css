@@ -552,7 +552,7 @@ html { scroll-padding-top: 130px; }
 .fs-surah { display: block; text-align: center; font-size: .82em; color: #145034; margin: 0 0 10px; }
 .fs-text-loading { padding: 34px 10px; color: #6d6249; font-size: 14px; text-align: center; }
 .fs-mode {
-  position: fixed; bottom: 9px; right: 12px; left: auto; z-index: 6;
+  position: fixed; bottom: 9px; left: 12px; right: auto; z-index: 6;
   border: 0; border-radius: 999px; padding: 3px 10px; font-size: 10px; font-family: inherit;
   background: rgba(0, 0, 0, .06); color: #6d6249; opacity: .55;
 }
