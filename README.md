@@ -80,3 +80,5 @@ Point `DATABASE_URL` at a real PostgreSQL instance for persistent accounts; with
 
 - Page artwork: the Madinah mushaf of the King Fahd Complex for the Printing of the Holy Qur'an, whose digital vector edition is published for use in applications and websites.
 - Fonts: Cairo and Amiri Quran (SIL Open Font License).
+
+<!-- deploy check: git auto-deploy verified 2026-12-28 -->
