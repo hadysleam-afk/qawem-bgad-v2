@@ -570,6 +570,7 @@ html { scroll-padding-top: 130px; }
 .mp-page { width: 100%; height: 100%; background: #f8efdc; display: flex; flex-direction: column; padding: 6px 7px 8px; }
 .mp-frame {
   flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center;
+  width: min(100%, 720px); margin: 0 auto;
   background: #fbf3e0; border: 2px solid #145034; border-radius: 12px;
   padding: 8px 11px; overflow: hidden;
 }

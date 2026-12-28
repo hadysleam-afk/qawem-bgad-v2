@@ -90,10 +90,11 @@ export default function ReaderPage({ page, meta, onPickVerse }) {
     const box = boxRef.current;
     if (!doc || !box || !words.length) return undefined;
     const run = () => {
-      const availW = box.clientWidth - 24;
-      const availH = box.clientHeight - 24;
+      const frame = box.querySelector('.mp-frame') || box;
+      const availW = frame.clientWidth - 24;
+      const availH = frame.clientHeight - 24;
       if (availW <= 0 || availH <= 0) return;
-      const key = `${page}:${Math.round(availW)}x${Math.round(availH)}`;
+      const key = `${page}:${Math.round(availW)}x${Math.round(availH)}:${bar}${basmala}`;
       const hit = cache.get(key);
       if (hit) { setLayout(hit); return; }
       const rows = LINES - (bar ? 1 : 0) - (basmala ? 1 : 0);
