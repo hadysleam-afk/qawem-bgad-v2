@@ -16,12 +16,6 @@
   src: url('/fonts/amiri-quran.woff2') format('woff2');
   font-display: swap;
 }
-/* the same mushaf hand, with the harakat drawn in their own colour */
-@font-face {
-  font-family: 'Amiri Quran Colored';
-  src: url('/fonts/amiri-quran-colored.woff2') format('woff2');
-  font-display: swap;
-}
 
 :root {
   --bg: #0b1f19;
@@ -208,14 +202,14 @@ body {
   box-shadow: var(--shadow), inset 0 0 0 1px rgba(216, 178, 90, 0.5);
 }
 .page-sheet {
-  position: relative; border-radius: 9px; overflow: hidden;
-  background: linear-gradient(157deg, #fdf6e7 0%, #f8eed6 42%, #f2e4c6 78%, #eeddb9 100%);
+  position: relative; border-radius: 6px; overflow: hidden;
+  background: #fdf6e7;
   box-shadow: inset 0 0 0 1px rgba(154, 111, 29, 0.25);
 }
 .page-frame img {
   display: block; width: 100%; height: auto; aspect-ratio: 1260 / 2038;
   background: transparent; transition: opacity 0.25s ease;
-  mix-blend-mode: multiply; filter: sepia(0.1) saturate(1.05) contrast(1.07);
+  mix-blend-mode: normal; filter: none;
 }
 .page-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -238,9 +232,7 @@ body {
 .page-frame.pending img { opacity: 0; }
 .page-frame.ready img { opacity: 1; }
 .page-broken { padding: 40px; color: #6b6250; text-align: center; background: #f8eed6; }
-[data-theme='dark'] .page-sheet {
-  background: linear-gradient(157deg, #f7eeda 0%, #f0e4c8 45%, #e9d9b7 100%);
-}
+[data-theme='dark'] .page-sheet { background: #fdf6e7; }
 [data-theme='dark'] .page-frame {
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(216, 178, 90, 0.4);
 }
@@ -337,12 +329,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 /* ── تفسير الآية ووضع النص (طبقة مُتقن) ─────────────────── */
 .page-svg { display: block; line-height: 0; }
 .page-svg.pending { min-height: 320px; }
-.page-svg svg { display: block; width: 100%; height: auto; mix-blend-mode: multiply; }
+.page-svg svg { display: block; width: 100%; height: auto; mix-blend-mode: normal; shape-rendering: geometricPrecision; }
 .page-svg .ayahPolygon { fill: var(--gold); fill-opacity: 0; pointer-events: all; cursor: pointer; transition: fill-opacity .15s; }
 .page-svg .ayahPolygon:hover { fill-opacity: .08; }
 .page-svg .ayahPolygon.is-active { fill-opacity: .18; }
 
-.page-sheet.is-text { background: linear-gradient(157deg, #fdf6e7 0%, #f8eed6 45%, #f2e4c6 100%); padding: 18px 16px; }
+.page-sheet.is-text { background: #fdf6e7; padding: 18px 16px; }
 .page-text { color: #231f20; }
 .q-verse {
   font-family: 'Amiri Quran', 'Traditional Arabic', serif;
@@ -577,7 +569,7 @@ html { scroll-padding-top: 130px; }
 .mp-line {
   flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: space-between;
   direction: rtl; white-space: nowrap; overflow: visible;
-  font-family: 'Amiri Quran Colored', 'Amiri Quran', serif;
+  font-family: 'Amiri Quran', serif;
   font-size: 18px; line-height: 1.55; color: #16281f;
 }
 .mp-loading { color: #6d6249; font-size: 14px; text-align: center; }
@@ -609,10 +601,10 @@ html { scroll-padding-top: 130px; }
 .sheet-head { border-bottom-color: rgba(20, 80, 52, .14); }
 .sheet-title { color: #145034; }
 .sheet-sub { color: #6d6249; }
-.sheet-sub b { color: #145034; font-family: 'Amiri Quran Colored', 'Amiri Quran', serif; }
+.sheet-sub b { color: #145034; font-family: 'Amiri Quran', serif; }
 .sheet-close { background: rgba(20, 80, 52, .07); border-color: rgba(20, 80, 52, .18); color: #145034; }
 .sheet-verse {
-  font-family: 'Amiri Quran Colored', 'Amiri Quran', serif; font-size: 25px; line-height: 2.1;
+  font-family: 'Amiri Quran', serif; font-size: 25px; line-height: 2.1;
   background: #fdf8ea; color: #16281f; box-shadow: inset 0 0 0 1px rgba(20, 80, 52, .16);
 }
 .vblock h4 { color: #145034; }
