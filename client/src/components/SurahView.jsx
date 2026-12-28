@@ -14,8 +14,9 @@ export default function SurahView({ n, navigate }) {
   const [pick, setPick] = useState(null);
   const [full, setFull] = useState(null);
   const [fsZoom, setFsZoom] = useState(1);
-  const [fsDir, setFsDir] = useState(0);
-  const swipe = useRef({ x: 0, y: 0, t: 0 });
+  const [fsDrag, setFsDrag] = useState(0);
+  const [fsAnim, setFsAnim] = useState(false);
+  const swipe = useRef({ x: 0, y: 0, active: false, horizontal: null });
   const surah = surahs.find((s) => s.n === n);
 
   useEffect(() => { localStorage.setItem('qb2.zoom', String(zoom)); }, [zoom]);
@@ -27,49 +28,78 @@ export default function SurahView({ n, navigate }) {
     return () => { alive = false; };
   }, []);
 
-  // Only the current page and its two neighbours are ever in the DOM.
+  const pages = surah ? surahPages(surah) : [];
+  const totalPages = (meta && meta.totalPages) || 604;
+  const fsPrevPage = full && full > 1 ? full - 1 : null;
+  const fsNextPage = full && full < totalPages ? full + 1 : null;
+  const fsWindow = full ? [fsPrevPage, full, fsNextPage] : [];
+
+  // The reader walks the whole mushaf; only three pages are ever mounted.
   const onSwipeStart = (event) => {
     const point = event.touches ? event.touches[0] : event;
-    swipe.current = { x: point.clientX, y: point.clientY, t: Date.now() };
+    swipe.current = { x: point.clientX, y: point.clientY, active: true, horizontal: null };
+    setFsAnim(false);
+  };
+
+  const onSwipeMove = (event) => {
+    if (!swipe.current.active || fsZoom > 1) return;
+    const point = event.touches ? event.touches[0] : event;
+    const dx = point.clientX - swipe.current.x;
+    const dy = point.clientY - swipe.current.y;
+    if (swipe.current.horizontal === null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      swipe.current.horizontal = Math.abs(dx) > Math.abs(dy);
+    }
+    if (swipe.current.horizontal) {
+      const edge = (dx > 0 && !fsPrevPage) || (dx < 0 && !fsNextPage);
+      setFsDrag(edge ? dx * 0.25 : dx);
+    }
   };
 
   const onSwipeEnd = (event) => {
+    if (!swipe.current.active) return;
     const point = event.changedTouches ? event.changedTouches[0] : event;
     const dx = point.clientX - swipe.current.x;
-    const dy = point.clientY - swipe.current.y;
-    if (fsZoom > 1) return;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
-    turnPage(dx < 0 ? 1 : -1);
+    const horizontal = swipe.current.horizontal;
+    swipe.current.active = false;
+    if (!horizontal || fsZoom > 1) { setFsDrag(0); return; }
+    if (dx < -60 && fsNextPage) return commitTurn(1);
+    if (dx > 60 && fsPrevPage) return commitTurn(-1);
+    setFsAnim(true);
+    setFsDrag(0);
   };
 
-  const turnPage = (dir) => {
-    if (!full) return;
-    const idx = pages.indexOf(full);
-    const nextPage = pages[idx + dir];
-    if (!nextPage) return;
-    setFsDir(dir);
-    window.setTimeout(() => { setFull(nextPage); setFsDir(0); }, 170);
+  const commitTurn = (dir) => {
+    const next = dir > 0 ? fsNextPage : fsPrevPage;
+    if (!next) return;
+    setFsAnim(true);
+    setFsDrag(dir > 0 ? -window.innerWidth : window.innerWidth);
+    window.setTimeout(() => { setFull(next); setFsDrag(0); setFsAnim(false); }, 190);
   };
 
   useEffect(() => {
     if (!full) return undefined;
     const onKey = (event) => {
-      if (event.key === 'Escape') setFull(null);
-      if (event.key === 'ArrowLeft') turnPage(1);
-      if (event.key === 'ArrowRight') turnPage(-1);
+      if (event.key === 'Escape') { setFull(null); navigate('#/'); }
+      if (event.key === 'ArrowLeft') commitTurn(1);
+      if (event.key === 'ArrowRight') commitTurn(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [full]);
+  }, [full, fsNextPage, fsPrevPage]);
 
   if (!surah) return <p className="muted center">السورة مش موجودة.</p>;
   const summary = surahSummary(surah, pageRatings, surahRatings);
-  const pages = surahPages(surah);
-  const fsIdx = full ? pages.indexOf(full) : -1;
-  const fsWindow = fsIdx < 0 ? [] : [pages[fsIdx - 1] || null, pages[fsIdx], pages[fsIdx + 1] || null];
   const prev = surahs.find((s) => s.n === n - 1);
   const next = surahs.find((s) => s.n === n + 1);
   const verse = pick && meta ? findVerse(pick.list, pick.s, pick.a) : null;
+
+  const pageSurahName = (page) => {
+    const seg = meta && meta.pages && meta.pages[page - 1];
+    const num = seg && seg[0] ? seg[0][0] : null;
+    const found = num ? surahs.find((x) => x.n === num) : null;
+    return found ? found.name_ar : '';
+  };
 
   return (
     <section className="surah-view">
@@ -88,15 +118,16 @@ export default function SurahView({ n, navigate }) {
       </div>
 
       <div className="zoom-bar">
-        <div className="mode-toggle" role="group" aria-label="طريقة العرض">
-          <button type="button" className={`ghost-btn small ${mode === 'mushaf' ? 'on' : ''}`} onClick={() => setMode('mushaf')}>صفحة المصحف</button>
-          <button type="button" className={`ghost-btn small ${mode === 'text' ? 'on' : ''}`} onClick={() => setMode('text')}>وضع النص</button>
+        <div className="segmented" role="group" aria-label="طريقة العرض">
+          <button type="button" className={mode === 'mushaf' ? 'on' : ''} onClick={() => setMode('mushaf')}>صفحة المصحف</button>
+          <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')}>وضع النص</button>
         </div>
-        <span>حجم الصفحة</span>
-        <button type="button" className="icon-btn" onClick={() => setZoom((z) => Math.max(50, z - 25))} aria-label="تصغير">−</button>
-        <strong>{zoom}%</strong>
-        <button type="button" className="icon-btn" onClick={() => setZoom((z) => Math.min(400, z + 25))} aria-label="تكبير">+</button>
-        <button type="button" className="ghost-btn small" onClick={() => setZoom(100)}>افتراضي</button>
+        <div className="zoom-group">
+          <button type="button" className="zoom-btn" onClick={() => setZoom((z) => Math.max(50, z - 25))} aria-label="تصغير">−</button>
+          <span className="zoom-val">{zoom}%</span>
+          <button type="button" className="zoom-btn" onClick={() => setZoom((z) => Math.min(400, z + 25))} aria-label="تكبير">+</button>
+        </div>
+        <button type="button" className="reset-btn" onClick={() => setZoom(100)} aria-label="حجم افتراضي">⟲</button>
       </div>
 
       {mode === 'text' ? (
@@ -127,18 +158,27 @@ export default function SurahView({ n, navigate }) {
       </div>
 
       {full ? (
-        <div className="fs-wrap" role="dialog" aria-modal="true" aria-label={`صفحة ${full} ملء الشاشة`}>
-          <button type="button" className="fs-close" onClick={() => setFull(null)} aria-label="إغلاق">✕</button>
-          <p className="fs-hint" key={`hint-${full}`}>اضغط على أي آية يطلع تفسيرها · اسحب لتقليب الصفحات</p>
-          <span className="fs-pos">{full}</span>
+        <div className="fs-wrap" role="dialog" aria-modal="true" aria-label="قراءة المصحف">
+          <button type="button" className="fs-close" onClick={() => { setFull(null); navigate('#/'); }} aria-label="إغلاق">✕</button>
+          <div className="fs-info">
+            <span>الجزء {juzOfPage(full)}</span>
+            <span>{full}</span>
+            <span>{pageSurahName(full)}</span>
+          </div>
           <div
             className="fs-pager"
             onTouchStart={onSwipeStart}
+            onTouchMove={onSwipeMove}
             onTouchEnd={onSwipeEnd}
             onMouseDown={onSwipeStart}
+            onMouseMove={onSwipeMove}
             onMouseUp={onSwipeEnd}
+            onMouseLeave={onSwipeEnd}
           >
-            <div className={`fs-track ${fsDir > 0 ? 'to-next' : fsDir < 0 ? 'to-prev' : ''} ${fsZoom > 1 ? 'zoomed' : ''}`}>
+            <div
+              className={`fs-track ${fsAnim ? 'animating' : ''}`}
+              style={{ transform: `translateX(calc(-100vw + ${fsDrag}px))` }}
+            >
               {fsWindow.map((p, i) => (
                 <div className="fs-slide" key={`fs-${i}-${p || 'none'}`}>
                   {p ? (
@@ -146,9 +186,9 @@ export default function SurahView({ n, navigate }) {
                       page={p}
                       meta={meta}
                       active={pick}
-                      zoom={fsZoom}
                       onPickVerse={(s2, a2, list) => setPick({ s: s2, a: a2, word: 0, list })}
-                      onDoubleTap={() => setFsZoom((z) => (z > 1 ? 1 : 1.8))}
+                      onDoubleTap={() => setFsZoom((z) => (z > 1 ? 1 : 1.6))}
+                      zoom={fsZoom}
                     />
                   ) : null}
                 </div>
@@ -173,20 +213,36 @@ export default function SurahView({ n, navigate }) {
 
 // One page inside the immersive reader: the real mushaf page, full bleed,
 // with its ayahs tappable and a double tap to zoom.
-function FsPage({ page, meta, active, onPickVerse, onDoubleTap }) {
+function FsPage({ page, meta, active, onPickVerse, onDoubleTap, zoom }) {
   const [verses, setVerses] = useState(null);
   useEffect(() => {
     if (!meta) return undefined;
     let alive = true;
+    setVerses(null);
     getPageVerses(meta, page).then((list) => { if (alive) setVerses(list); }).catch(() => {});
     return () => { alive = false; };
   }, [meta, page]);
+
+  // Never open an empty sheet: if this page's ayah text is not loaded yet,
+  // fetch it first and open with the real list.
+  const pickVerse = (s, a) => {
+    if (verses) { onPickVerse(s, a, verses); return; }
+    if (!meta) return;
+    getPageVerses(meta, page).then((list) => onPickVerse(s, a, list)).catch(() => {});
+  };
   return (
     <div
-      className="fs-page"
+      className={`fs-page ${zoom > 1 ? 'zoomed' : ''}`}
       onDoubleClick={onDoubleTap}
     >
-      <MushafSvg page={page} active={active} onPickVerse={(s, a) => onPickVerse(s, a, verses)} />
+      <MushafSvg page={page} active={active} onPickVerse={pickVerse} />
     </div>
   );
+}
+
+const JUZ_START = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
+function juzOfPage(page) {
+  let juz = 1;
+  for (let i = 0; i < JUZ_START.length; i += 1) if (page >= JUZ_START[i]) juz = i + 1;
+  return juz;
 }
