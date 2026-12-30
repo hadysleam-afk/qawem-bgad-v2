@@ -52,6 +52,29 @@ function logRow(row) {
 const LOG_SELECT = `SELECT to_char(day, 'YYYY-MM-DD') AS day, mem, mem_note, wird_from, wird_to, wird_pages, wird_note, updated_at
   FROM daily_logs WHERE user_id = $1`;
 
+// Deploying must not depend on someone remembering to run the migration: the log
+// table is created the first time anything touches it. Safe to run repeatedly.
+let logsTableReady = null;
+function ensureLogsTable(db) {
+  if (!logsTableReady) {
+    logsTableReady = db
+      .exec(`CREATE TABLE IF NOT EXISTS daily_logs (
+        user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day        DATE NOT NULL,
+        mem        SMALLINT[] NOT NULL DEFAULT '{}',
+        mem_note   TEXT NOT NULL DEFAULT '',
+        wird_from  SMALLINT,
+        wird_to    SMALLINT,
+        wird_pages SMALLINT NOT NULL DEFAULT 0,
+        wird_note  TEXT NOT NULL DEFAULT '',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (user_id, day)
+      )`)
+      .catch((err) => { logsTableReady = null; throw err; });
+  }
+  return logsTableReady;
+}
+
 function cleanDay(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(`${value}T00:00:00Z`);
@@ -278,6 +301,7 @@ export default async function handler(req, res) {
       case 'logs': {
         if (method !== 'GET') return fail(res, 405, 'method_not_allowed', 'طريقة غير مسموحة');
         if (!session) return fail(res, 401, 'auth_required', 'لازم تسجل دخول الأول');
+        await ensureLogsTable(db);
         const { rows } = await db.query(`${LOG_SELECT} ORDER BY day`, [session.user.id]);
         return json(res, 200, { logs: rows.map(logRow) });
       }
@@ -289,6 +313,7 @@ export default async function handler(req, res) {
         if (!day) return fail(res, 400, 'invalid_day', 'التاريخ غلط');
         const body = await readJson(req);
         const clean = cleanLogBody(body);
+        await ensureLogsTable(db);
         await db.query(
           `INSERT INTO daily_logs (user_id, day, mem, mem_note, wird_from, wird_to, wird_pages, wird_note, updated_at)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now())
@@ -329,6 +354,7 @@ export default async function handler(req, res) {
         const cleanLogs = rawLogs
           .map((row) => ({ day: cleanDay(row?.day), ...cleanLogBody(row || {}) }))
           .filter((row) => row.day);
+        await ensureLogsTable(db);
         await db.transaction(async (tx) => {
           await tx.query('DELETE FROM page_ratings WHERE user_id = $1', [session.user.id]);
           if (cleanPages.length) {
