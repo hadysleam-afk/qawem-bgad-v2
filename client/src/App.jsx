@@ -340,9 +340,19 @@ export default function App() {
       </main>
       <footer className="site-footer">
         <span>صفحات مصحف المدينة النبوية — مجمع الملك فهد لطباعة المصحف الشريف.</span>
-        <span className="footer-links">
+<span className="footer-links">
           <button type="button" className="link-btn" onClick={() => navigate('#/privacy')}>الخصوصية</button>
-          <span>قاوم بجد · هادي سليم</span>
+          <a
+            className="portfolio-credit"
+            href="https://hady-portfolio.pages.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="هادي سليم — البورتفوليو"
+            title="هادي سليم — البورتفوليو"
+          >
+            <span className="hady-credit-dot" aria-hidden="true" />
+            <span>هادي سليم · Portfolio</span>
+          </a>
         </span>
       </footer>
       <TabBar route={route.name === 'surah' ? 'home' : route.name} navigate={navigate} onAccount={() => setAccountOpen(true)} />
