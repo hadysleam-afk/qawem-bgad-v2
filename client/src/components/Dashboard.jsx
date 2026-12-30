@@ -110,6 +110,7 @@ export default function Dashboard({ navigate }) {
         </ol>
       </section>
 
+      <div className="dash-grid">
       <section className="today-card">
         <header className="card-head">
           <div>
@@ -174,6 +175,7 @@ export default function Dashboard({ navigate }) {
           <p className="empty-note">لسه ما قيّمتش صفحات. ابدأ بسورة، وقيّم كل صفحة، والمراجعة هتترتب لوحدها.</p>
         )}
       </section>
+      </div>
 
       {sheet === 'mem' ? <MemorizeSheet onClose={() => setSheet(null)} /> : null}
       {sheet === 'wird' ? <WirdSheet onClose={() => setSheet(null)} /> : null}

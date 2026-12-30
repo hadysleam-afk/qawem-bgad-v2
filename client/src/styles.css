@@ -927,3 +927,23 @@ html { scroll-padding-top: 130px; }
   .review-card .review-list li { border-top: 1px solid var(--line); }
   .review-card .review-list li:nth-child(-n+2) { border-top: 0; }
 }
+
+/* the header's ayah: small mushaf type needs room or the diacritics collide */
+.signature { line-height: 1.35; }
+.sig-ayah { font-size: 17px; line-height: 1.75; letter-spacing: 0.01em; }
+
+/* laptop: today and review sit side by side instead of stretching full width */
+.dash-grid { display: block; }
+@media (min-width: 1000px) {
+  .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .dash-grid .today-card, .dash-grid .review-card { margin-top: 16px; }
+  .review-card .review-list { display: flex; }
+  .review-card .review-list li + li { border-top: 1px solid var(--line); }
+  .review-card .review-list li { border-top: 0; }
+  .review-card .review-list li:nth-child(-n+2) { border-top: 1px solid var(--line); }
+  .review-card .review-list li:first-child { border-top: 0; }
+  .today-row .bar { max-width: none; }
+}
+.sig-ayah { font-size: 19px; letter-spacing: 0.04em; line-height: 1.8; }
+.sig-ayah { font-size: 18px; line-height: 2.15; letter-spacing: 0.05em; }
+.signature { gap: 1px; padding-block: 2px; }
