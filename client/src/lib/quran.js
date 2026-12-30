@@ -7,7 +7,7 @@ let metaPromise = null;
 
 export function getMeta() {
   if (!metaPromise) {
-    metaPromise = fetch('/data/meta.json')
+    metaPromise = fetch(`${import.meta.env.BASE_URL}data/meta.json`)
       .then((r) => {
         if (!r.ok) throw new Error(`meta ${r.status}`);
         return r.json();
@@ -25,7 +25,7 @@ const suraCache = new Map();
 export function getSura(n) {
   if (!suraCache.has(n)) {
     const key = String(n).padStart(3, '0');
-    const promise = fetch(`/data/s/${key}.json`)
+    const promise = fetch(`${import.meta.env.BASE_URL}data/s/${key}.json`)
       .then((r) => {
         if (!r.ok) throw new Error(`sura ${n}: ${r.status}`);
         return r.json();

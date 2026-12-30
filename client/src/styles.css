@@ -1,19 +1,19 @@
 @font-face {
   font-family: 'Cairo';
-  src: url('/fonts/cairo-arabic.woff2') format('woff2');
+  src: url('../fonts/cairo-arabic.woff2') format('woff2');
   font-weight: 400 800;
   font-display: swap;
   unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
 }
 @font-face {
   font-family: 'Cairo';
-  src: url('/fonts/cairo-latin.woff2') format('woff2');
+  src: url('../fonts/cairo-latin.woff2') format('woff2');
   font-weight: 400 800;
   font-display: swap;
 }
 @font-face {
   font-family: 'Amiri Quran';
-  src: url('/fonts/amiri-quran.woff2') format('woff2');
+  src: url('../fonts/amiri-quran.woff2') format('woff2');
   font-display: swap;
 }
 

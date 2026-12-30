@@ -65,7 +65,7 @@ export default function ReaderPage({ page, meta, onPickVerse }) {
     let alive = true;
     setDoc(null);
     setLayout(null);
-    fetch(`/data/lines/${String(page).padStart(3, '0')}.json`)
+    fetch(`${import.meta.env.BASE_URL}data/lines/${String(page).padStart(3, '0')}.json`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d) => { if (alive) setDoc(d); })
       .catch(() => { if (alive) setDoc({ l: [] }); });
