@@ -41,7 +41,7 @@ export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, o
   };
 
   return (
-    <figure className="page-block">
+    <figure className="page-block" data-page={page}>
       <div className={`page-frame ${mode === 'text' || ready ? 'ready' : 'pending'}`} style={{ width: `${zoom}%` }}>
         <div className="page-banner">
           <span className="pb-juz">الجزء {juzOf(page)}</span>

@@ -19,6 +19,8 @@ const LIMITS = {
 function route(path) {
   const m = path.match(/^\/ratings\/(page|surah)\/(\d{1,3})$/);
   if (m) return { name: m[1] === 'page' ? 'page-rating' : 'surah-rating', param: Number(m[2]) };
+  const log = path.match(/^\/log\/(\d{4}-\d{2}-\d{2})$/);
+  if (log) return { name: 'log-day', day: log[1] };
   const table = {
     '/health': 'health',
     '/auth/register': 'register',
@@ -28,12 +30,48 @@ function route(path) {
     '/auth/recover': 'recover',
     '/surahs': 'surahs',
     '/backup': 'backup',
+    '/log': 'logs',
     '/account': 'account',
   };
   return table[path] ? { name: table[path] } : null;
 }
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+// A day of the log as the client reads it back.
+function logRow(row) {
+  return {
+    day: row.day,
+    mem: row.mem || [],
+    memNote: row.mem_note || '',
+    wird: { from: row.wird_from || 0, to: row.wird_to || 0, pages: row.wird_pages || 0, note: row.wird_note || '' },
+    at: row.updated_at,
+  };
+}
+
+const LOG_SELECT = `SELECT to_char(day, 'YYYY-MM-DD') AS day, mem, mem_note, wird_from, wird_to, wird_pages, wird_note, updated_at
+  FROM daily_logs WHERE user_id = $1`;
+
+function cleanDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString().slice(0, 10) === value ? value : null;
+}
+
+function cleanLogBody(body) {
+  const mem = Array.isArray(body.mem)
+    ? Array.from(new Set(body.mem.map((v) => intInRange(v, 1, 604)).filter(Boolean))).sort((a, b) => a - b).slice(0, 60)
+    : [];
+  const memNote = cleanNote(body.memNote);
+  const wird = body.wird && typeof body.wird === 'object' ? body.wird : {};
+  const from = intInRange(wird.from, 1, 604);
+  const to = intInRange(wird.to, 1, 604);
+  let pages = Number(wird.pages);
+  if (!Number.isInteger(pages) || pages < 0 || pages > 604) pages = from && to ? Math.abs(to - from) + 1 : 0;
+  const note = cleanNote(wird.note);
+  return { mem, memNote, from, to, pages, note };
+}
 
 // Writes that must work before a session exists. They are still origin-checked.
 const PUBLIC_WRITES = new Set(['register', 'login', 'recover', 'logout']);
@@ -182,13 +220,16 @@ export default async function handler(req, res) {
         );
         let pages = [];
         let surahs = [];
+        let logs = [];
         if (session) {
           const p = await db.query('SELECT page_n, score, note FROM page_ratings WHERE user_id = $1 ORDER BY page_n', [session.user.id]);
           const s = await db.query('SELECT surah_n, score FROM surah_ratings WHERE user_id = $1 ORDER BY surah_n', [session.user.id]);
+          const l = await db.query(`${LOG_SELECT} ORDER BY day`, [session.user.id]);
           pages = p.rows;
           surahs = s.rows;
+          logs = l.rows.map(logRow);
         }
-        return json(res, 200, { surahs: rows, pageRatings: pages, surahRatings: surahs });
+        return json(res, 200, { surahs: rows, pageRatings: pages, surahRatings: surahs, logs });
       }
 
       case 'page-rating': {
@@ -234,16 +275,44 @@ export default async function handler(req, res) {
         return json(res, 200, { ok: true, surah, score });
       }
 
+      case 'logs': {
+        if (method !== 'GET') return fail(res, 405, 'method_not_allowed', 'طريقة غير مسموحة');
+        if (!session) return fail(res, 401, 'auth_required', 'لازم تسجل دخول الأول');
+        const { rows } = await db.query(`${LOG_SELECT} ORDER BY day`, [session.user.id]);
+        return json(res, 200, { logs: rows.map(logRow) });
+      }
+
+      case 'log-day': {
+        if (method !== 'PUT') return fail(res, 405, 'method_not_allowed', 'طريقة غير مسموحة');
+        if (!session) return fail(res, 401, 'auth_required', 'لازم تسجل دخول الأول');
+        const day = cleanDay(match.day);
+        if (!day) return fail(res, 400, 'invalid_day', 'التاريخ غلط');
+        const body = await readJson(req);
+        const clean = cleanLogBody(body);
+        await db.query(
+          `INSERT INTO daily_logs (user_id, day, mem, mem_note, wird_from, wird_to, wird_pages, wird_note, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8, now())
+           ON CONFLICT (user_id, day) DO UPDATE SET
+             mem = EXCLUDED.mem, mem_note = EXCLUDED.mem_note, wird_from = EXCLUDED.wird_from,
+             wird_to = EXCLUDED.wird_to, wird_pages = EXCLUDED.wird_pages, wird_note = EXCLUDED.wird_note,
+             updated_at = now()`,
+          [session.user.id, day, clean.mem, clean.memNote, clean.from, clean.to, clean.pages, clean.note],
+        );
+        return json(res, 200, { ok: true, day, ...clean });
+      }
+
       case 'backup': {
         if (!session) return fail(res, 401, 'auth_required', 'لازم تسجل دخول الأول');
         if (method === 'GET') {
           const p = await db.query('SELECT page_n, score, note FROM page_ratings WHERE user_id = $1 ORDER BY page_n', [session.user.id]);
           const s = await db.query('SELECT surah_n, score FROM surah_ratings WHERE user_id = $1 ORDER BY surah_n', [session.user.id]);
+          const l = await db.query(`${LOG_SELECT} ORDER BY day`, [session.user.id]);
           return json(res, 200, {
-            version: 2,
+            version: 3,
             exportedAt: new Date().toISOString(),
             pages: p.rows.map((r) => [r.page_n, r.score, r.note]),
             surahs: s.rows.map((r) => [r.surah_n, r.score]),
+            logs: l.rows.map(logRow),
           });
         }
         if (method !== 'POST') return fail(res, 405, 'method_not_allowed', 'طريقة غير مسموحة');
@@ -256,6 +325,10 @@ export default async function handler(req, res) {
         const cleanSurahs = surahs
           .map((row) => [intInRange(row?.[0], 1, 114), intInRange(row?.[1], 1, 5)])
           .filter((row) => row[0] && row[1]);
+        const rawLogs = Array.isArray(body.logs) ? body.logs.slice(0, 1000) : [];
+        const cleanLogs = rawLogs
+          .map((row) => ({ day: cleanDay(row?.day), ...cleanLogBody(row || {}) }))
+          .filter((row) => row.day);
         await db.transaction(async (tx) => {
           await tx.query('DELETE FROM page_ratings WHERE user_id = $1', [session.user.id]);
           if (cleanPages.length) {
@@ -263,6 +336,16 @@ export default async function handler(req, res) {
               `INSERT INTO page_ratings (user_id, page_n, score, note)
                SELECT $1, page, score, note FROM unnest($2::smallint[], $3::smallint[], $4::text[]) AS t(page, score, note)`,
               [session.user.id, cleanPages.map((r) => r[0]), cleanPages.map((r) => r[1]), cleanPages.map((r) => r[2])],
+            );
+          }
+          for (const row of cleanLogs) {
+            await tx.query(
+              `INSERT INTO daily_logs (user_id, day, mem, mem_note, wird_from, wird_to, wird_pages, wird_note)
+               VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+               ON CONFLICT (user_id, day) DO UPDATE SET
+                 mem = EXCLUDED.mem, mem_note = EXCLUDED.mem_note, wird_from = EXCLUDED.wird_from,
+                 wird_to = EXCLUDED.wird_to, wird_pages = EXCLUDED.wird_pages, wird_note = EXCLUDED.wird_note`,
+              [session.user.id, row.day, row.mem, row.memNote, row.from, row.to, row.pages, row.note],
             );
           }
           await tx.query('DELETE FROM surah_ratings WHERE user_id = $1', [session.user.id]);
@@ -275,7 +358,7 @@ export default async function handler(req, res) {
           }
         });
         await audit(db, session.user.id, 'restore', req);
-        return json(res, 200, { ok: true, pages: cleanPages.length, surahs: cleanSurahs.length });
+        return json(res, 200, { ok: true, pages: cleanPages.length, surahs: cleanSurahs.length, logs: cleanLogs.length });
       }
 
       case 'account': {

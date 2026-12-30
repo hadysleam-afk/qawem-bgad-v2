@@ -7,7 +7,7 @@ import ReaderPage from './ReaderPage.jsx';
 import VerseSheet from './VerseSheet.jsx';
 import { findVerse, getMeta, getPageVerses, wordsOf } from '../lib/quran.js';
 
-export default function SurahView({ n, navigate }) {
+export default function SurahView({ n, focusPage, navigate }) {
   const { surahs, surahRatings, pageRatings, setSurahRating } = useStore();
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem('qb2.zoom') || 100));
   const [mode, setMode] = useState(() => localStorage.getItem('qb2.mode') || 'mushaf');
@@ -29,6 +29,16 @@ export default function SurahView({ n, navigate }) {
     getMeta().then((m) => { if (alive) setMeta(m); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  // Coming from the review list: land on the page itself, not the top.
+  useEffect(() => {
+    if (!focusPage) return undefined;
+    const timers = [120, 420, 900].map((delay) => window.setTimeout(() => {
+      const el = document.querySelector(`.page-block[data-page="${focusPage}"]`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, delay));
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, [focusPage, mode, meta]);
 
   const pages = surah ? surahPages(surah) : [];
   const totalPages = (meta && meta.totalPages) || 604;

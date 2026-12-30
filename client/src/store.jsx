@@ -1,10 +1,36 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
+import { DEFAULT_GOALS, memorisedStats, reviewQueue, streakDays } from './lib/progress.js';
 
 const STORAGE_KEY = 'qawem-bgad.v2';
 const TOTAL_PAGES = 604;
 
-const emptyState = () => ({ pages: {}, surahs: {}, dirtyPages: [], dirtySurahs: [], theme: 'dark' });
+const emptyState = () => ({
+  pages: {},
+  surahs: {},
+  dirtyPages: [],
+  dirtySurahs: [],
+  logs: {},
+  dirtyLogs: [],
+  goals: { ...DEFAULT_GOALS },
+  theme: 'dark',
+});
+
+// One day of the log: the pages memorised that day and the wird he read.
+function normaliseLog(row) {
+  if (!row) return null;
+  return {
+    mem: Array.isArray(row.mem) ? row.mem.map(Number).filter((n) => n >= 1 && n <= TOTAL_PAGES) : [],
+    memNote: row.memNote || '',
+    wird: {
+      from: Number(row.wird && row.wird.from) || 0,
+      to: Number(row.wird && row.wird.to) || 0,
+      pages: Number(row.wird && row.wird.pages) || 0,
+      note: (row.wird && row.wird.note) || '',
+    },
+    at: Number(row.at) || Date.now(),
+  };
+}
 
 function loadLocal() {
   try {
@@ -55,6 +81,14 @@ export function StoreProvider({ children }) {
   const mergeServer = useCallback((data, current) => {
     const pages = { ...current.pages };
     const surahsMap = { ...current.surahs };
+    const logs = { ...(current.logs || {}) };
+    const dirtyLogs = current.dirtyLogs || [];
+    for (const row of data.logs || []) {
+      const key = String(row.day || '');
+      if (!key || dirtyLogs.includes(key)) continue;
+      const entry = normaliseLog(row);
+      if (entry) logs[key] = entry;
+    }
     for (const row of data.pageRatings || []) {
       const key = String(row.page_n);
       if (!current.dirtyPages.includes(key)) pages[key] = { s: row.score, n: row.note || '', t: Date.now() };
@@ -63,11 +97,12 @@ export function StoreProvider({ children }) {
       const key = String(row.surah_n);
       if (!current.dirtySurahs.includes(key)) surahsMap[key] = row.score;
     }
-    return { ...current, pages, surahs: surahsMap };
+    return { ...current, pages, surahs: surahsMap, logs };
   }, []);
 
   const pushDirty = useCallback(async (state) => {
-    if (!state.dirtyPages.length && !state.dirtySurahs.length) return state;
+    const dirtyLogs = state.dirtyLogs || [];
+    if (!state.dirtyPages.length && !state.dirtySurahs.length && !dirtyLogs.length) return state;
     setSyncState('syncing');
     const next = { ...state, pages: { ...state.pages }, surahs: { ...state.surahs } };
     const pagesDone = [];
@@ -88,9 +123,19 @@ export function StoreProvider({ children }) {
         surahsDone.push(key);
       } catch { break; }
     }
+    const logsDone = [];
+    for (const day of dirtyLogs) {
+      const entry = state.logs && state.logs[day];
+      if (!entry) { logsDone.push(day); continue; }
+      try {
+        await api.setLog(day, entry);
+        logsDone.push(day);
+      } catch { break; }
+    }
     next.dirtyPages = state.dirtyPages.filter((k) => !pagesDone.includes(k));
     next.dirtySurahs = state.dirtySurahs.filter((k) => !surahsDone.includes(k));
-    setSyncState(next.dirtyPages.length || next.dirtySurahs.length ? 'error' : 'idle');
+    next.dirtyLogs = dirtyLogs.filter((k) => !logsDone.includes(k));
+    setSyncState(next.dirtyPages.length || next.dirtySurahs.length || next.dirtyLogs.length ? 'error' : 'idle');
     return next;
   }, []);
 
@@ -114,7 +159,8 @@ export function StoreProvider({ children }) {
 
   const setPageRating = useCallback(async (page, score, note = '') => {
     const key = String(page);
-    const next = { ...local, pages: { ...local.pages }, dirtyPages: Array.from(new Set([...local.dirtyPages, key])) };
+    const base = loadLocal();
+    const next = { ...base, pages: { ...base.pages }, dirtyPages: Array.from(new Set([...(base.dirtyPages || []), key])) };
     if (score > 0) next.pages[key] = { s: score, n: note, t: Date.now() };
     else delete next.pages[key];
     persist(next);
@@ -129,11 +175,12 @@ export function StoreProvider({ children }) {
         setSyncState('error');
       }
     }
-  }, [local, persist, user]);
+  }, [persist, user]);
 
   const setSurahRating = useCallback(async (surah, score) => {
     const key = String(surah);
-    const next = { ...local, surahs: { ...local.surahs }, dirtySurahs: Array.from(new Set([...local.dirtySurahs, key])) };
+    const base = loadLocal();
+    const next = { ...base, surahs: { ...base.surahs }, dirtySurahs: Array.from(new Set([...(base.dirtySurahs || []), key])) };
     if (score > 0) next.surahs[key] = score;
     else delete next.surahs[key];
     persist(next);
@@ -148,7 +195,48 @@ export function StoreProvider({ children }) {
         setSyncState('error');
       }
     }
-  }, [local, persist, user]);
+  }, [persist, user]);
+
+  // Write one day of the log. The page ratings themselves go through
+  // setPageRating, so the memorisation and the rating never disagree.
+  const setLog = useCallback(async (day, patch) => {
+    const current = loadLocal();
+    const before = normaliseLog(current.logs && current.logs[day]) || {
+      mem: [], memNote: '', wird: { from: 0, to: 0, pages: 0, note: '' }, at: 0,
+    };
+    const merged = normaliseLog({
+      mem: patch.mem !== undefined ? patch.mem : before.mem,
+      memNote: patch.memNote !== undefined ? patch.memNote : before.memNote,
+      wird: patch.wird !== undefined ? patch.wird : before.wird,
+      at: Date.now(),
+    });
+    const next = {
+      ...current,
+      logs: { ...(current.logs || {}), [day]: merged },
+      dirtyLogs: Array.from(new Set([...(current.dirtyLogs || []), day])),
+    };
+    persist(next);
+    if (user) {
+      setSyncState('syncing');
+      try {
+        await api.setLog(day, merged);
+        persist({ ...next, dirtyLogs: (next.dirtyLogs || []).filter((k) => k !== day) });
+        setSyncState('idle');
+      } catch {
+        setSyncState('error');
+      }
+    }
+    return merged;
+  }, [persist, user]);
+
+  const setGoals = useCallback((patch) => {
+    const current = loadLocal();
+    const goals = {
+      mem: Math.min(20, Math.max(1, Number(patch.mem) || DEFAULT_GOALS.mem)),
+      wird: Math.min(200, Math.max(1, Number(patch.wird) || DEFAULT_GOALS.wird)),
+    };
+    persist({ ...current, goals });
+  }, [persist]);
 
   const setTheme = useCallback((theme) => {
     persist({ ...loadLocal(), theme });
@@ -196,11 +284,16 @@ export function StoreProvider({ children }) {
     };
   }, [local.pages]);
 
+  const memorised = useMemo(() => memorisedStats(local.pages), [local.pages]);
+  const review = useMemo(() => reviewQueue(local.pages, surahs), [local.pages, surahs]);
+  const streak = useMemo(() => streakDays(local.logs), [local.logs]);
+
   const value = useMemo(() => ({
-    surahs, user, ready, syncState, toast, stats,
+    surahs, user, ready, syncState, toast, stats, memorised, review, streak,
     pageRatings: local.pages, surahRatings: local.surahs, theme: local.theme || 'dark',
-    setPageRating, setSurahRating, setTheme, login, register, logout, refresh, notify,
-  }), [surahs, user, ready, syncState, toast, stats, local, setPageRating, setSurahRating, setTheme, login, register, logout, refresh, notify]);
+    logs: local.logs || {}, goals: local.goals || DEFAULT_GOALS,
+    setPageRating, setSurahRating, setLog, setGoals, setTheme, login, register, logout, refresh, notify,
+  }), [surahs, user, ready, syncState, toast, stats, memorised, review, streak, local, setPageRating, setSurahRating, setLog, setGoals, setTheme, login, register, logout, refresh, notify]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

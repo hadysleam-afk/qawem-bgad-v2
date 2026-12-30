@@ -55,6 +55,20 @@ CREATE TABLE IF NOT EXISTS surah_ratings (
   PRIMARY KEY (user_id, surah_n)
 );
 
+-- One row per day: the pages memorised that day and the wird he read.
+CREATE TABLE IF NOT EXISTS daily_logs (
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day        DATE NOT NULL,
+  mem        SMALLINT[] NOT NULL DEFAULT '{}',
+  mem_note   TEXT NOT NULL DEFAULT '',
+  wird_from  SMALLINT,
+  wird_to    SMALLINT,
+  wird_pages SMALLINT NOT NULL DEFAULT 0,
+  wird_note  TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, day)
+);
+
 CREATE TABLE IF NOT EXISTS rate_limits (
   key          TEXT PRIMARY KEY,
   count        INTEGER NOT NULL DEFAULT 0,

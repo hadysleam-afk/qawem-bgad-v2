@@ -258,3 +258,49 @@ describe('security headers', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 });
+
+
+describe('daily log', () => {
+  it('saves a day, reads it back with the surah list, and survives a backup round-trip', async () => {
+    const c = client('10.7.0.1');
+    await c.request('/api/auth/register', { method: 'POST', body: { email: uniqueEmail(), name: 'هادي', password: 'secret123' } });
+    const put = await c.request('/api/log/2026-12-30', {
+      method: 'PUT',
+      body: { mem: [58, 58, 59], memNote: 'تثبيت', wird: { from: 10, to: 14, pages: 5, note: 'ورد المساء' } },
+    });
+    expect(put.status).toBe(200);
+    expect(put.data.mem).toEqual([58, 59]);
+
+    const list = await c.request('/api/surahs');
+    expect(list.status).toBe(200);
+    const day = list.data.logs.find((row) => row.day === '2026-12-30');
+    expect(day).toBeTruthy();
+    expect(day.mem).toEqual([58, 59]);
+    expect(day.wird).toEqual({ from: 10, to: 14, pages: 5, note: 'ورد المساء' });
+
+    const backup = await c.request('/api/backup');
+    expect(backup.data.logs.length).toBe(1);
+
+    const restored = await c.request('/api/backup', { method: 'POST', body: { pages: [[1, 9, '']], surahs: [], logs: backup.data.logs } });
+    expect(restored.status).toBe(200);
+    expect(restored.data.logs).toBe(1);
+  });
+
+  it('rejects a bad day and keeps users apart', async () => {
+    const a = client('10.7.1.1');
+    const b = client('10.7.1.2');
+    await a.request('/api/auth/register', { method: 'POST', body: { email: uniqueEmail(), name: 'أ', password: 'secret123' } });
+    await b.request('/api/auth/register', { method: 'POST', body: { email: uniqueEmail(), name: 'ب', password: 'secret123' } });
+    const bad = await a.request('/api/log/2026-13-40', { method: 'PUT', body: { mem: [1] } });
+    expect(bad.status).toBe(400);
+    await a.request('/api/log/2026-12-29', { method: 'PUT', body: { mem: [3] } });
+    const other = await b.request('/api/log');
+    expect(other.status).toBe(200);
+    expect(other.data.logs.length).toBe(0);
+  });
+
+  it('needs a session', async () => {
+    const res = await client('10.7.2.1').request('/api/log/2026-12-30', { method: 'PUT', body: { mem: [1] } });
+    expect(res.status).toBe(401);
+  });
+});

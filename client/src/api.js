@@ -37,6 +37,7 @@ export const api = {
   surahs: () => request('/surahs'),
   ratePage: (page, score, note) => request(`/ratings/page/${page}`, { method: 'PUT', body: { score, note } }),
   rateSurah: (surah, score) => request(`/ratings/surah/${surah}`, { method: 'PUT', body: { score } }),
+  setLog: (day, entry) => request(`/log/${day}`, { method: 'PUT', body: entry }),
   backup: () => request('/backup'),
   restore: (pages, surahs) => request('/backup', { method: 'POST', body: { pages, surahs } }),
   deleteAccount: (password) => request('/account', { method: 'DELETE', body: { password } }),

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, surahPages, surahSummary } from './store.jsx';
 import { api } from './api.js';
-import { Stars, Ring, Toast, Modal, BrandMark } from './components/ui.jsx';
+import { Stars, Toast, Modal, BrandMark } from './components/ui.jsx';
 import SurahView from './components/SurahView.jsx';
+import Dashboard from './components/Dashboard.jsx';
+import ReviewView from './components/ReviewView.jsx';
+import TabBar from './components/TabBar.jsx';
+import Privacy from './components/Privacy.jsx';
 
 function useHashRoute() {
   const [hash, setHash] = useState(() => window.location.hash || '#/');
@@ -15,8 +19,11 @@ function useHashRoute() {
     window.location.hash = to;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
-  const match = hash.match(/^#\/surah\/(\d{1,3})/);
-  return { route: match ? { name: 'surah', n: Number(match[1]) } : { name: 'home' }, navigate };
+  const match = hash.match(/^#\/surah\/(\d{1,3})(?:\/p\/(\d{1,3}))?/);
+  if (match) return { route: { name: 'surah', n: Number(match[1]), page: match[2] ? Number(match[2]) : null }, navigate };
+  if (/^#\/review/.test(hash)) return { route: { name: 'review' }, navigate };
+  if (/^#\/privacy/.test(hash)) return { route: { name: 'privacy' }, navigate };
+  return { route: { name: 'home' }, navigate };
 }
 
 function Header({ onAccount, navigate }) {
@@ -66,31 +73,6 @@ function Header({ onAccount, navigate }) {
   );
 }
 
-function Hero() {
-  const { stats } = useStore();
-  return (
-    <section className="hero">
-      <div className="hero-copy">
-        <h1>كم صفحة حفظتها من المصحف؟</h1>
-        <p>
-          قيّم كل صفحة من ١ لـ١٠، وشوف نسبة ما حفظته من القرآن، وأي سورة محتاجة مراجعة.
-          التقييم بيتحفظ على جهازك، وبيتزامن بين أجهزتك لما تسجل دخول.
-        </p>
-        <div className="hero-stats">
-          <div><strong>{stats.juz.toFixed(1)}</strong><span>جزء مكافئ</span></div>
-          <div><strong>{stats.quarters.toFixed(0)}</strong><span>ربع مكافئ</span></div>
-          <div><strong>{stats.rated}</strong><span>صفحة مقيّمة</span></div>
-          <div><strong>{stats.mastered}</strong><span>صفحة متقنة</span></div>
-        </div>
-      </div>
-      <Ring percent={stats.percent}>
-        <strong>{stats.percent.toFixed(1)}%</strong>
-        <span>من القرآن</span>
-      </Ring>
-    </section>
-  );
-}
-
 const FILTERS = [
   { id: 'all', label: 'كل السور' },
   { id: 'done', label: 'متقنة' },
@@ -121,7 +103,7 @@ function Home({ navigate }) {
 
   return (
     <>
-      <Hero />
+      <Dashboard navigate={navigate} />
       <section className="toolbar">
         <div className="search">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M16 16l4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
@@ -352,12 +334,18 @@ export default function App() {
       <main className="container">
         {!ready && <div className="skeleton" aria-hidden="true" />}
         {ready && route.name === 'home' && <Home navigate={navigate} />}
-        {ready && route.name === 'surah' && <SurahView n={route.n} navigate={navigate} />}
+        {ready && route.name === 'review' && <ReviewView navigate={navigate} />}
+        {ready && route.name === 'privacy' && <Privacy navigate={navigate} />}
+        {ready && route.name === 'surah' && <SurahView n={route.n} focusPage={route.page} navigate={navigate} />}
       </main>
       <footer className="site-footer">
         <span>صفحات مصحف المدينة النبوية — مجمع الملك فهد لطباعة المصحف الشريف.</span>
-        <span>قاوم بجد · هادي سليم</span>
+        <span className="footer-links">
+          <button type="button" className="link-btn" onClick={() => navigate('#/privacy')}>الخصوصية</button>
+          <span>قاوم بجد · هادي سليم</span>
+        </span>
       </footer>
+      <TabBar route={route.name === 'surah' ? 'home' : route.name} navigate={navigate} onAccount={() => setAccountOpen(true)} />
       {accountOpen && <AccountPanel onClose={() => setAccountOpen(false)} />}
       <Toast toast={toast} />
     </div>
