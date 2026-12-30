@@ -356,7 +356,17 @@ export default function App() {
       </main>
       <footer className="site-footer">
         <span>صفحات مصحف المدينة النبوية — مجمع الملك فهد لطباعة المصحف الشريف.</span>
-        <span>قاوم بجد · هادي سليم</span>
+        <a
+          className="portfolio-credit"
+          href="https://hady-portfolio.pages.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="هادي سليم — البورتفوليو"
+          title="هادي سليم — البورتفوليو"
+        >
+          <span className="hady-credit-dot" aria-hidden="true" />
+          <span>هادي سليم · Portfolio</span>
+        </a>
       </footer>
       {accountOpen && <AccountPanel onClose={() => setAccountOpen(false)} />}
       <Toast toast={toast} />
