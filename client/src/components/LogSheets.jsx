@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store.jsx';
 import { ar, clampPage, dayKey, fromArabic, juzOfPage, nextWirdStart, surahOfPage } from '../lib/progress.js';
 
-// A sheet that rises from the bottom, on the same paper as the rest of the app.
-export function Sheet({ title, subtitle, onClose, children }) {
+// A sheet that rises from the bottom: one job, one thumb, save at the bottom.
+export function Sheet({ title, subtitle, onClose, children, footer }) {
   useEffect(() => {
     const onKey = (event) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
@@ -25,6 +25,7 @@ export function Sheet({ title, subtitle, onClose, children }) {
           <button type="button" className="sheet-close" onClick={onClose} aria-label="إغلاق">✕</button>
         </div>
         <div className="sheet-body">{children}</div>
+        {footer ? <div className="sheet-foot">{footer}</div> : null}
       </div>
     </div>
   );
@@ -33,7 +34,7 @@ export function Sheet({ title, subtitle, onClose, children }) {
 function PageStepper({ value, onChange, label }) {
   return (
     <div className="page-stepper">
-      <button type="button" className="step-btn" onClick={() => onChange(clampPage(value + 1))} aria-label="الصفحة اللي بعدها">+</button>
+      <button type="button" className="step-btn" onClick={() => onChange(clampPage(value - 1))} aria-label="الصفحة اللي قبلها">−</button>
       <label className="step-field">
         <span>{label}</span>
         <input
@@ -47,13 +48,13 @@ function PageStepper({ value, onChange, label }) {
           aria-label={label}
         />
       </label>
-      <button type="button" className="step-btn" onClick={() => onChange(clampPage(value - 1))} aria-label="الصفحة اللي قبلها">−</button>
+      <button type="button" className="step-btn" onClick={() => onChange(clampPage(value + 1))} aria-label="الصفحة اللي بعدها">+</button>
     </div>
   );
 }
 
-// Log what he memorised today: pick the page, rate it, and the log follows the
-// rating so the two never disagree.
+// Log what he memorised today: the page is already picked, the rating is one
+// tap, and the save sits under the thumb.
 export function MemorizeSheet({ onClose }) {
   const { surahs, pageRatings, setPageRating, setLog, logs, notify } = useStore();
   const today = dayKey();
@@ -105,20 +106,32 @@ export function MemorizeSheet({ onClose }) {
   };
 
   return (
-    <Sheet title="سجّل حفظ النهاردة" subtitle={surah ? `سورة ${surah.name_ar} · الجزء ${ar(juzOfPage(page))}` : `الجزء ${ar(juzOfPage(page))}`} onClose={onClose}>
+    <Sheet
+      title="سجّل حفظ النهاردة"
+      subtitle={surah ? `سورة ${surah.name_ar} · الجزء ${ar(juzOfPage(page))}` : `الجزء ${ar(juzOfPage(page))}`}
+      onClose={onClose}
+      footer={(
+        <div className="foot-row">
+          {already ? <button type="button" className="ghost-btn" onClick={remove} disabled={busy}>شيل</button> : null}
+          <button type="button" className="primary-btn grow" onClick={save} disabled={busy}>
+            {busy ? '…' : already ? 'حدّث التسجيل' : 'سجّل الحفظ'}
+          </button>
+        </div>
+      )}
+    >
       <PageStepper value={page} onChange={setPage} label="رقم الصفحة" />
 
       <div className="sheet-block">
         <div className="block-head">
           <strong>تقييم الحفظ</strong>
-          <span className="muted small">{score >= 10 ? 'متقنة تمامًا' : score >= 8 ? 'محفوظة' : 'محتاجة مراجعة'}</span>
+          <span className="muted small">{score >= 10 ? 'متقنة تمامًا' : score >= 8 ? 'محفوظة' : score >= 7 ? 'كويسة' : 'محتاجة مراجعة'}</span>
         </div>
-        <div className="segments" role="group" aria-label={`تقييم صفحة ${page}`}>
+        <div className="rating-row" role="group" aria-label={`تقييم صفحة ${page}`}>
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
             <button
               key={n}
               type="button"
-              className={`seg ${score >= n ? 'on' : ''} ${n >= 8 ? 'mastery' : ''}`}
+              className={`rate-cell ${score >= n ? 'on' : ''} ${n >= 8 ? 'mastery' : ''}`}
               aria-label={`${n} من ١٠`}
               aria-pressed={score === n}
               onClick={() => setScore(n)}
@@ -138,11 +151,6 @@ export function MemorizeSheet({ onClose }) {
           maxLength={400}
         />
       </label>
-
-      <div className="sheet-actions-row">
-        <button type="button" className="primary-btn" onClick={save} disabled={busy}>{busy ? '…' : already ? 'حدّث التسجيل' : 'سجّل'}</button>
-        {already ? <button type="button" className="ghost-btn" onClick={remove} disabled={busy}>شيل من النهاردة</button> : null}
-      </div>
     </Sheet>
   );
 }
@@ -175,7 +183,16 @@ export function WirdSheet({ onClose }) {
   };
 
   return (
-    <Sheet title="سجّل ورد النهاردة" subtitle={`${ar(pages)} صفحة${from !== to ? ` · من ${ar(Math.min(from, to))} لـ${ar(Math.max(from, to))}` : ''}`} onClose={onClose}>
+    <Sheet
+      title="سجّل ورد النهاردة"
+      subtitle={`${ar(pages)} صفحة${from !== to ? ` · من ${ar(Math.min(from, to))} لـ${ar(Math.max(from, to))}` : ''}`}
+      onClose={onClose}
+      footer={(
+        <div className="foot-row">
+          <button type="button" className="primary-btn grow" onClick={save} disabled={busy}>{busy ? '…' : 'سجّل الورد'}</button>
+        </div>
+      )}
+    >
       <div className="wird-range">
         <PageStepper value={from} onChange={setFrom} label="من صفحة" />
         <PageStepper value={to} onChange={setTo} label="لصفحة" />
@@ -189,9 +206,6 @@ export function WirdSheet({ onClose }) {
         <span>ملاحظة (اختياري)</span>
         <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="ورد المراجعة / تثبيت / تجويد" maxLength={400} />
       </label>
-      <div className="sheet-actions-row">
-        <button type="button" className="primary-btn" onClick={save} disabled={busy}>{busy ? '…' : 'سجّل الورد'}</button>
-      </div>
     </Sheet>
   );
 }
@@ -209,7 +223,16 @@ export function GoalsSheet({ onClose }) {
   };
 
   return (
-    <Sheet title="أهدافك اليومية" subtitle="الأرقام دي هي اللي بتظهر في «النهاردة»" onClose={onClose}>
+    <Sheet
+      title="أهدافك اليومية"
+      subtitle="الأرقام دي هي اللي بتظهر في «النهاردة»"
+      onClose={onClose}
+      footer={(
+        <div className="foot-row">
+          <button type="button" className="primary-btn grow" onClick={save}>احفظ الأهداف</button>
+        </div>
+      )}
+    >
       <div className="goal-row">
         <div>
           <strong>الحفظ</strong>
@@ -231,9 +254,6 @@ export function GoalsSheet({ onClose }) {
           <span>{ar(wird)}</span>
           <button type="button" onClick={() => setWird((v) => Math.min(200, v + 1))} aria-label="أكتر">+</button>
         </div>
-      </div>
-      <div className="sheet-actions-row">
-        <button type="button" className="primary-btn" onClick={save}>احفظ الأهداف</button>
       </div>
     </Sheet>
   );
