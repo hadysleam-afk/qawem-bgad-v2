@@ -15,13 +15,16 @@ export default function ReviewView({ navigate }) {
     .map((group) => ({ ...group, rows: review.filter(group.test) }))
     .filter((group) => group.rows.length), [review]);
 
+  // the header counts what the groups below actually show, so the two numbers agree
+  const weakCount = groups.find((group) => group.id === 'weak')?.rows.length || 0;
+
   return (
     <section className="review-view">
       <header className="view-head">
         <button type="button" className="back-btn" onClick={() => navigate('#/')} aria-label="رجوع للرئيسية">→</button>
         <div className="view-title">
           <h1>المراجعة</h1>
-          <p className="muted small">{ar(memorised.weak)} صفحة محتاجة مراجعة · {ar(memorised.memorised)} محفوظة</p>
+          <p className="muted small">{ar(weakCount)} صفحة محتاجة مراجعة · {ar(memorised.memorised)} محفوظة</p>
         </div>
       </header>
 
