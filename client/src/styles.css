@@ -1169,3 +1169,24 @@ html { scroll-padding-top: 130px; }
   .dash-grid .today-card { display: flex; flex-direction: column; }
   .dash-grid .today-card .today-row { flex: 1 1 auto; align-content: center; }
 }
+
+/* log sheets live in the app's own surface, in both themes (the tafsir sheet stays on paper) */
+.log-sheet { background: var(--surface); color: var(--text); border-color: var(--line); }
+.log-sheet .sheet-head { border-bottom-color: var(--line); }
+.log-sheet .sheet-title { color: var(--text); }
+.log-sheet .sheet-sub { color: var(--muted); }
+.log-sheet .sheet-close { background: var(--surface-2); border-color: var(--line); color: var(--text); }
+.log-sheet .sheet-foot { background: var(--surface); border-top-color: var(--line); }
+.log-sheet .step-field span, .log-sheet .sheet-field span { color: var(--muted); }
+.log-sheet .rate-cell { color: var(--muted); }
+.log-sheet .rate-cell.on { color: var(--gold); }
+.log-sheet .rate-cell.mastery.on { color: #16281f; }
+[data-theme='light'] .log-sheet .sheet-title { color: #145034; }
+[data-theme='light'] .log-sheet .sheet-sub { color: #6d6249; }
+[data-theme='light'] .log-sheet .sheet-close { color: #145034; background: rgba(20, 80, 52, .07); }
+[data-theme='light'] .log-sheet .rate-cell.mastery.on { color: #fffdf8; }
+
+/* the stepper runs the way numbers do: minus on the left, plus on the right */
+.page-stepper { direction: ltr; }
+.page-stepper .step-field span { direction: rtl; }
+.log-sheet .rate-cell.on { border-color: rgba(216, 178, 90, 0.35); }
