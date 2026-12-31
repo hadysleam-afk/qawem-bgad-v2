@@ -6,6 +6,7 @@ import MushafSvg from './MushafSvg.jsx';
 import ReaderPage from './ReaderPage.jsx';
 import VerseSheet from './VerseSheet.jsx';
 import { findVerse, getMeta, getPageVerses, wordsOf } from '../lib/quran.js';
+import { ar } from '../lib/progress.js';
 
 export default function SurahView({ n, focusPage, navigate }) {
   const { surahs, surahRatings, pageRatings, setSurahRating } = useStore();
@@ -17,6 +18,10 @@ export default function SurahView({ n, focusPage, navigate }) {
   const [fsZoom, setFsZoom] = useState(1);
   // The printed page is the reader; the text page is the optional second way.
   const [fsMode, setFsMode] = useState(() => localStorage.getItem('qb2.fsmode4') || 'image');
+  // The how-to line is for the first visits only; once he has used the reader it
+  // is just something standing between him and the page.
+  const [showHint, setShowHint] = useState(() => !localStorage.getItem('qb2.hintSeen'));
+  const dismissHint = () => { localStorage.setItem('qb2.hintSeen', '1'); setShowHint(false); };
   const swipe = useRef({ x: 0, y: 0, active: false, horizontal: null });
   const surah = surahs.find((s) => s.n === n);
 
@@ -168,8 +173,8 @@ export default function SurahView({ n, focusPage, navigate }) {
           <h1>سورة {surah.name_ar}</h1>
           <p>
             <span className="num" dir="ltr">{surah.name_en}</span>
-            <span className="dot">·</span> {surah.ayat} آية
-            <span className="dot">·</span> صفحة <b className="num" dir="ltr">{surah.page_from}–{surah.page_to}</b>
+            <span className="dot">·</span> {ar(surah.ayat)} آية
+            <span className="dot">·</span> صفحة <b className="num" dir="ltr">{ar(surah.page_from)}–{ar(surah.page_to)}</b>
           </p>
         </div>
         <div className="surah-rate">
@@ -193,11 +198,16 @@ export default function SurahView({ n, focusPage, navigate }) {
         <button type="button" className="reset-btn" onClick={() => setZoom(100)} aria-label="حجم افتراضي">⟲</button>
       </div>
 
-      {mode === 'text' ? (
-        <p className="mode-hint">اضغط على أي كلمة في الآية يطلع لك تفسيرها، والكلمة تتظلل.</p>
-      ) : (
-        <p className="mode-hint">اضغط على الصفحة تفتحها ملء الشاشة، وجوّاها اضغط على أي آية يطلع لك تفسيرها.</p>
-      )}
+      {showHint ? (
+        <div className="hint-row">
+          <p className="mode-hint">
+            {mode === 'text'
+              ? 'اضغط على أي كلمة في الآية يطلع لك تفسيرها.'
+              : 'اضغط على الصفحة تفتحها ملء الشاشة، وجوّاها اضغط على أي آية يطلع لك تفسيرها.'}
+          </p>
+          <button type="button" className="hint-x" onClick={dismissHint} aria-label="إخفاء التلميح">✕</button>
+        </div>
+      ) : null}
 
       <div className="pages">
         {pages.map((p) => (
@@ -210,7 +220,7 @@ export default function SurahView({ n, focusPage, navigate }) {
             pick={pick}
             onPickVerse={(s, a, list) => setPick({ s, a, word: 0, list })}
             onPickWord={(s, a, word, list) => setPick({ s, a, word, list })}
-            onOpenPage={(p) => { setFsZoom(1); setFull(p); }}
+            onOpenPage={(p) => { setFsZoom(1); setFull(p); dismissHint(); }}
           />
         ))}
       </div>

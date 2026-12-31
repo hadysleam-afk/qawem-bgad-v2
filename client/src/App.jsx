@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, surahPages, surahSummary } from './store.jsx';
 import { api } from './api.js';
+import { ar } from './lib/progress.js';
 import { Stars, Toast, Modal, BrandMark } from './components/ui.jsx';
 import SurahView from './components/SurahView.jsx';
 import Dashboard from './components/Dashboard.jsx';
@@ -127,9 +128,9 @@ function Home({ navigate }) {
               <span className="card-num">{surah.n}</span>
               <span className="card-title">
                 <strong>{surah.name_ar}</strong>
-                <em>{surah.name_en} · {surah.ayat} آية · {surah.place === 'makkah' ? 'مكية' : 'مدنية'}</em>
+                <em>{surah.name_en} · {ar(surah.ayat)} آية · {surah.place === 'makkah' ? 'مكية' : 'مدنية'}</em>
               </span>
-              <span className="card-pages">صفحة <b dir="ltr" className="num">{surah.page_from}–{surah.page_to}</b></span>
+              <span className="card-pages">صفحة <b dir="ltr" className="num">{ar(surah.page_from)}–{ar(surah.page_to)}</b></span>
             </button>
             <div className="card-foot">
               <div className="card-stars">

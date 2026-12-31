@@ -3,6 +3,7 @@ import { useStore } from '../store.jsx';
 import MushafSvg from './MushafSvg.jsx';
 import PageText from './PageText.jsx';
 import { getPageVerses } from '../lib/quran.js';
+import { ar } from '../lib/progress.js';
 
 const JUZ_START = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
 
@@ -78,11 +79,11 @@ export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, o
           <span className={`rate-value${entry.s >= 9 ? ' mastery' : ''}`}>
             {entry.s > 0 ? (
               <>
-                <b dir="ltr">{entry.s}/10</b>
+                <b dir="ltr">{ar(entry.s)}/{ar(10)}</b>
                 {entry.s >= 9 ? <em>متقنة</em> : null}
               </>
             ) : (
-              <span className="rate-idle">اختار من ١ لـ ١٠</span>
+              <span className="rate-idle">اختار من {ar(1)} لـ {ar(10)}</span>
             )}
           </span>
         </div>
@@ -92,11 +93,11 @@ export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, o
               key={n}
               type="button"
               className={`seg ${entry.s >= n ? 'on' : ''} ${n >= 9 ? 'mastery' : ''}`}
-              aria-label={`${n} من ١٠`}
+              aria-label={`${ar(n)} من ${ar(10)}`}
               aria-pressed={entry.s === n}
               onClick={() => setPageRating(page, entry.s === n ? 0 : n, note)}
             >
-              {n}
+              {ar(n)}
             </button>
           ))}
         </div>

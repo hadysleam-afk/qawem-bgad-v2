@@ -1303,3 +1303,52 @@ html { scroll-padding-top: 130px; }
   .zoom-bar .zoom-val { min-width: 34px; font-size: 12px; }
   .zoom-bar .reset-btn { width: 28px; height: 28px; font-size: 14px; }
 }
+
+/* ── round two (2026-12-31): contrast, one rating language, tighter rhythm ─ */
+:root { --muted: #a9b9af; }
+[data-theme='light'] { --muted: #52655a; }
+
+/* the same "chosen" look in the reader and in the log sheet */
+.page-rate .seg.on, .rate-cell.on { background: var(--gold); border-color: var(--gold); color: #16281f; font-weight: 800; }
+[data-theme='light'] .page-rate .seg.on, [data-theme='light'] .rate-cell.on { color: #fffdf8; }
+
+/* the how-to line can be dismissed, and it is short */
+.hint-row { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.hint-row .mode-hint { flex: 1 1 auto; margin: 0; text-align: start; }
+.hint-x {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  border: 1px solid var(--line); background: none; color: var(--muted);
+  font-size: 12px; line-height: 1; cursor: pointer;
+}
+.hint-x:hover { color: var(--gold); border-color: var(--gold); }
+
+.note-input::placeholder { color: var(--muted); opacity: .8; }
+.empty-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.empty-note p { margin: 0; }
+.empty-note .mini-btn { flex: none; }
+
+@media (max-width: 860px) {
+  .header-inner { padding: 8px 14px; }
+  .brand-text strong { font-size: 18px; }
+  .brand-text em { font-size: 11px; }
+  .account-btn { padding: 5px 12px; font-size: 13px; }
+  .icon-btn { width: 38px; height: 38px; }
+  .surah-title h1 { font-size: 22px; }
+  .surah-title p { font-size: 12px; }
+  .hero-card { padding: 16px 14px 12px; }
+  .hero-copy h1 { font-size: 20px; }
+  .today-card, .review-card { padding: 14px 12px 10px; }
+  .page-stepper { grid-template-columns: 44px 1fr 44px; }
+  .step-field input { font-size: 20px; padding: 6px; }
+  .note-input { font-size: 14px; padding: 10px 12px; }
+  .mode-hint { font-size: 13px; }
+}
+
+/* the log sheet's own rules are more specific than the shared one above */
+.log-sheet .rate-cell.on { background: var(--gold); border-color: var(--gold); color: #16281f; }
+[data-theme='light'] .log-sheet .rate-cell.on { color: #fffdf8; }
+.log-sheet .rate-cell.mastery.on { color: #16281f; }
+[data-theme='light'] .log-sheet .rate-cell.mastery.on { color: #fffdf8; }
+
+/* keep the week strip a hair inside the card */
+.week-strip { padding-inline: 2px; }

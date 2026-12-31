@@ -67,7 +67,7 @@ export default function Dashboard({ navigate }) {
     <>
       <section className="hero-card">
         <div className="hero-top">
-          <Ring percent={memorised.percent} size={126} stroke={10}>
+          <Ring percent={memorised.percent} size={118} stroke={9}>
             <strong>{percentLabel}٪</strong>
             <span>من القرآن</span>
           </Ring>
@@ -153,7 +153,10 @@ export default function Dashboard({ navigate }) {
               <span className="lead-cta">افتح</span>
             </button>
           ) : (
-            <p className="empty-note">لسه ما قيّمتش صفحات. ابدأ بسورة، وقيّم كل صفحة، والمراجعة هتترتب لوحدها.</p>
+            <div className="empty-note">
+              <p>لسه ما قيّمتش صفحات. ابدأ بسورة، وقيّم كل صفحة، والمراجعة هتترتب لوحدها.</p>
+              <button type="button" className="mini-btn" onClick={() => navigate('#/')}>اختار سورة</button>
+            </div>
           )}
 
           {rest.length ? (
