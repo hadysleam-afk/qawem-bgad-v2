@@ -16,6 +16,7 @@ export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, o
   const { pageRatings, setPageRating } = useStore();
   const entry = pageRatings[String(page)] || { s: 0, n: '' };
   const [note, setNote] = useState(entry.n || '');
+  const [noteState, setNoteState] = useState('idle'); // idle | typing | saved
   const [verses, setVerses] = useState(null);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -36,8 +37,13 @@ export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, o
 
   const onNote = (value) => {
     setNote(value);
+    setNoteState('typing');
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => setPageRating(page, entry.s, value), 700);
+    saveTimer.current = setTimeout(async () => {
+      await setPageRating(page, entry.s, value);
+      setNoteState('saved');
+      saveTimer.current = setTimeout(() => setNoteState('idle'), 1600);
+    }, 700);
   };
 
   return (
@@ -69,32 +75,47 @@ export default function PageBlock({ page, zoom, mode, meta, pick, onPickVerse, o
       <figcaption className="page-rate">
         <div className="rate-head">
           <span className="rate-label">تقييم الحفظ</span>
-          <div className="segments" role="group" aria-label={`تقييم صفحة ${page}`}>
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={`seg ${entry.s >= n ? 'on' : ''} ${n >= 9 ? 'mastery' : ''}`}
-                aria-label={`${n} من ١٠`}
-                aria-pressed={entry.s === n}
-                onClick={() => setPageRating(page, entry.s === n ? 0 : n, note)}
-              >
-                {n}
-              </button>
-            ))}
-          </div>
-          {entry.s > 0 && <span className="rate-value">{entry.s}/10{entry.s >= 9 ? ' · متقنة' : ''}</span>}
+          <span className={`rate-value${entry.s >= 9 ? ' mastery' : ''}`}>
+            {entry.s > 0 ? (
+              <>
+                <b dir="ltr">{entry.s}/10</b>
+                {entry.s >= 9 ? <em>متقنة</em> : null}
+              </>
+            ) : (
+              <span className="rate-idle">اختار من ١ لـ ١٠</span>
+            )}
+          </span>
         </div>
-        {entry.s > 0 && entry.s < 8 && (
-          <input
-            className="note-input"
-            value={note}
-            onChange={(e) => onNote(e.target.value)}
-            placeholder="ملاحظة سريعة: غلطة من آية … لآية … / محتاج مراجعة"
-            maxLength={400}
-            aria-label={`ملاحظة صفحة ${page}`}
-          />
-        )}
+        <div className="segments" role="group" aria-label={`تقييم صفحة ${page}`}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`seg ${entry.s >= n ? 'on' : ''} ${n >= 9 ? 'mastery' : ''}`}
+              aria-label={`${n} من ١٠`}
+              aria-pressed={entry.s === n}
+              onClick={() => setPageRating(page, entry.s === n ? 0 : n, note)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        {entry.s > 0 ? (
+          <div className={`note-wrap${noteState === 'typing' ? ' typing' : ''}`}>
+            <input
+              className="note-input"
+              value={note}
+              dir="auto"
+              onChange={(e) => onNote(e.target.value)}
+              placeholder="ملاحظة سريعة: غلطة من آية … لآية … / محتاج مراجعة"
+              maxLength={400}
+              aria-label={`ملاحظة صفحة ${page}`}
+            />
+            <span className={`note-state ${noteState}`} aria-live="polite">
+              {noteState === 'typing' ? 'بيتحفظ…' : noteState === 'saved' ? 'اتحفظ ✓' : ''}
+            </span>
+          </div>
+        ) : null}
       </figcaption>
     </figure>
   );

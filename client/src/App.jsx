@@ -129,7 +129,7 @@ function Home({ navigate }) {
                 <strong>{surah.name_ar}</strong>
                 <em>{surah.name_en} · {surah.ayat} آية · {surah.place === 'makkah' ? 'مكية' : 'مدنية'}</em>
               </span>
-              <span className="card-pages">صفحة {surah.page_from}–{surah.page_to}</span>
+              <span className="card-pages">صفحة <b dir="ltr" className="num">{surah.page_from}–{surah.page_to}</b></span>
             </button>
             <div className="card-foot">
               <div className="card-stars">

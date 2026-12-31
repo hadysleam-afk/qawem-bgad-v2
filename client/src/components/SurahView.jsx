@@ -166,7 +166,11 @@ export default function SurahView({ n, focusPage, navigate }) {
         <button type="button" className="ghost-btn" onClick={() => navigate('#/')}>→ كل السور</button>
         <div className="surah-title">
           <h1>سورة {surah.name_ar}</h1>
-          <p>{surah.name_en} · {surah.ayat} آية · صفحة {surah.page_from}–{surah.page_to}</p>
+          <p>
+            <span className="num" dir="ltr">{surah.name_en}</span>
+            <span className="dot">·</span> {surah.ayat} آية
+            <span className="dot">·</span> صفحة <b className="num" dir="ltr">{surah.page_from}–{surah.page_to}</b>
+          </p>
         </div>
         <div className="surah-rate">
           <Stars value={summary.stars} onChange={(v) => setSurahRating(surah.n, v)} size={22} label={`تقييم سورة ${surah.name_ar}`} />

@@ -1204,3 +1204,102 @@ html { scroll-padding-top: 130px; }
 .page-stepper { direction: ltr; }
 .page-stepper .step-field span { direction: rtl; }
 .log-sheet .rate-cell.on { border-color: rgba(216, 178, 90, 0.35); }
+
+/* ── polish pass (2026-12-31): mobile-first rating, stars, rhythm ─────────
+   One rule per component, appended last so it wins over the earlier passes.
+   Nothing here changes the palette, the fonts or the app's name. */
+
+.num { direction: ltr; unicode-bidi: isolate; display: inline-block; font-variant-numeric: tabular-nums; }
+.dot { opacity: .45; margin-inline: 2px; }
+
+/* the page rating: label and value on one calm line, ten equal cells below */
+.page-rate { width: 100%; max-width: 620px; margin-inline: auto; display: flex; flex-direction: column; gap: 8px; }
+.rate-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+.rate-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.rate-value { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.rate-value b { font-size: 15px; font-weight: 800; color: var(--text); }
+.rate-value.mastery b { color: var(--gold); }
+.rate-value em {
+  font-style: normal; font-size: 11px; font-weight: 700; color: #16281f;
+  background: var(--gold); border-radius: 999px; padding: 1px 9px;
+}
+.rate-idle { font-size: 12px; opacity: .7; }
+.page-rate .segments {
+  display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px;
+  width: 100%; min-width: 0; flex: initial; direction: ltr;
+}
+.page-rate .seg {
+  min-width: 0; width: 100%; height: 44px; padding: 0;
+  font-size: 14px; border-radius: 11px; font-variant-numeric: tabular-nums;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .12s ease;
+}
+.page-rate .seg:active { transform: scale(.95); }
+.note-wrap { position: relative; display: flex; align-items: center; gap: 8px; }
+.note-wrap .note-input { flex: 1 1 auto; min-width: 0; }
+.note-state { flex: none; min-width: 54px; font-size: 11px; color: var(--green); text-align: end; white-space: nowrap; }
+.note-wrap.typing .note-state { color: var(--muted); }
+
+/* stars: five clear taps, gold when chosen, muted gold when empty */
+.stars { display: inline-flex; align-items: center; gap: 5px; direction: ltr; }
+.star { color: rgba(216, 178, 90, .32); border-radius: 10px; transition: color .15s ease, transform .12s ease; }
+.star.on { color: var(--gold); }
+.star:hover { transform: translateY(-1px) scale(1.06); }
+.star svg { display: block; }
+[data-theme='light'] .star { color: rgba(154, 111, 29, .28); }
+
+/* surah header: title, meta and stars on the phone */
+.surah-title h1 { letter-spacing: -.2px; }
+.surah-title p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.surah-title p b { font-weight: 700; color: var(--text); }
+@media (max-width: 860px) {
+  .surah-head { gap: 12px; margin-bottom: 14px; }
+  .surah-rate { align-items: stretch; flex-direction: row; justify-content: space-between; width: 100%; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .surah-rate .muted.small { font-size: 11.5px; }
+  .surah-rate .stars { gap: 6px; }
+}
+
+/* the reader's control bar stays put and stops fighting the page */
+.zoom-bar { gap: 8px; padding: 8px 10px; }
+@media (max-width: 860px) {
+  .zoom-bar {
+    position: sticky; top: 62px; z-index: 12; margin-bottom: 12px;
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .28);
+  }
+  .zoom-bar .segmented { flex: 1 1 auto; min-width: 0; justify-content: space-between; }
+  .zoom-bar .segmented button { padding: 7px 10px; font-size: 12.5px; }
+  .zoom-bar .zoom-group { flex: none; }
+  .mode-hint { font-size: 12.5px; line-height: 1.7; margin: 0 2px 12px; }
+}
+
+/* the phone shows the bottom tab bar: keep the last card above it */
+@media (max-width: 860px) {
+  .container { padding-bottom: 104px; }
+  .surah-nav { padding-bottom: 8px; }
+}
+
+/* the week strip never spills out of the hero card */
+.week-strip { width: 100%; }
+.week-strip li { min-width: 0; }
+.week-strip .wd { max-width: 100%; overflow: hidden; white-space: nowrap; }
+
+/* small phones */
+@media (max-width: 400px) {
+  .page-rate .segments { gap: 3px; }
+  .page-rate .seg { height: 42px; font-size: 13px; border-radius: 10px; }
+  .rate-label { font-size: 12px; }
+  .rate-value b { font-size: 14px; }
+  .stars { gap: 4px; }
+}
+
+/* one row for the reader bar on a phone */
+@media (max-width: 860px) {
+  .zoom-bar { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; }
+  .zoom-bar .segmented { justify-content: space-between; }
+  .zoom-bar .segmented button { padding: 6px 8px; font-size: 12px; }
+  .zoom-bar .zoom-group { gap: 2px; }
+  .zoom-bar .zoom-btn { width: 28px; height: 28px; font-size: 15px; }
+  .zoom-bar .zoom-val { min-width: 34px; font-size: 12px; }
+  .zoom-bar .reset-btn { width: 28px; height: 28px; font-size: 14px; }
+}

@@ -141,7 +141,10 @@ export function StoreProvider({ children }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [me, data] = await Promise.all([api.me(), api.surahs()]);
+      // The surah list is static: a failed session check must never hide it.
+      let me = { user: null };
+      try { me = await api.me(); } catch { me = { user: null }; }
+      const data = await api.surahs();
       setUser(me.user || null);
       setSurahs(data.surahs || []);
       let next = mergeServer(data, loadLocal());
