@@ -7,8 +7,9 @@ import ReaderPage from './ReaderPage.jsx';
 import VerseSheet from './VerseSheet.jsx';
 import { findVerse, getMeta, getPageVerses, wordsOf } from '../lib/quran.js';
 import { ar } from '../lib/progress.js';
+import { readLastPage, saveLastPage } from '../lib/ayat.js';
 
-export default function SurahView({ n, focusPage, navigate }) {
+export default function SurahView({ n, focusPage, startPage, navigate }) {
   const { surahs, surahRatings, pageRatings, setSurahRating } = useStore();
   const [zoom, setZoom] = useState(() => Number(localStorage.getItem('qb2.zoom') || 100));
   const [mode, setMode] = useState(() => localStorage.getItem('qb2.mode') || 'mushaf');
@@ -49,10 +50,11 @@ export default function SurahView({ n, focusPage, navigate }) {
   const totalPages = (meta && meta.totalPages) || 604;
   const fsPrevPage = full && full > 1 ? full - 1 : null;
   const fsNextPage = full && full < totalPages ? full + 1 : null;
-  // Slides laid out left-to-right as [previous, current, next]. A finger that
-  // moves right pulls the next page in from the right; a finger that moves left
-  // pulls the previous page in from the left. The page always follows the hand.
-  const fsWindow = full ? [fsPrevPage, full, fsNextPage] : [];
+  // A mushaf turns right-to-left: the page you are on sits in the middle of a
+  // three-page strip, the NEXT page lies to its left and the previous one to its
+  // right. Moving the finger right carries the current page rightward and brings
+  // the next page in from the left, the way a printed page turns.
+  const fsWindow = full ? [fsNextPage, full, fsPrevPage] : [];
 
   // The reader walks the whole mushaf; only three pages are ever mounted.
   // The strip is moved straight on the DOM while the finger is down, so a drag
@@ -61,6 +63,79 @@ export default function SurahView({ n, focusPage, navigate }) {
   const drag = useRef({ active: false, x: 0, y: 0, horizontal: null });
 
   const vw = () => window.innerWidth;
+
+  // Opening the reader pushes one history entry, so the phone's Back button
+  // closes the reader and lands back on the surah instead of leaving the app.
+  const openReader = (page) => {
+    setFsZoom(1);
+    setFull(page);
+    dismissHint();
+    try { window.history.pushState({ qbReader: 1 }, ''); } catch { /* ignore */ }
+  };
+
+  // من رابط مباشر (#/read/42) مفيش سجل نرجع له: نقفل على صفحة السورة نفسها.
+  const closeFromLink = () => {
+    setFull(null);
+    if (window.history.state && window.history.state.qbReader) window.history.back();
+    else if (startPage) navigate(`#/surah/${n}`);
+  };
+
+  // The bar over the page steps back once he stops touching the screen, so the
+  // reader looks like a page in the hand rather than an app with controls.
+  // كل صفحة يقف عليها بتتسجل، فالتطبيق يرجع يفتح عليها بعدين.
+  useEffect(() => {
+    if (full) saveLastPage(full);
+  }, [full]);
+
+  // فتح من بره (آية اليوم أو «كمّل من حيث وقفت»): المصحف يفتح على الصفحة نفسها.
+  const startOpened = useRef(false);
+  useEffect(() => {
+    if (!startPage || startOpened.current) return;
+    startOpened.current = true;
+    setFsZoom(1);
+    setFull(startPage);
+    dismissHint();
+  }, [startPage]);
+
+  // فتح السورة نفسها من القائمة: يهبط على آخر صفحة كان فيها جوّاها، مش على أولها.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || focusPage || startPage || !meta || !n) return undefined;
+    const last = readLastPage();
+    if (!last) return undefined;
+    const owner = surahs.find((s) => last.page >= s.page_from && last.page <= s.page_to);
+    if (!owner || owner.n !== n) return undefined;
+    resumed.current = true;
+    const timers = [200, 700].map((delay) => window.setTimeout(() => {
+      const el = document.querySelector(`.page-block[data-page="${last.page}"]`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, delay));
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, [meta, n, focusPage, startPage, surahs]);
+
+  const [chromeDim, setChromeDim] = useState(false);
+  useEffect(() => {
+    if (!full) { setChromeDim(false); return undefined; }
+    let timer = window.setTimeout(() => setChromeDim(true), 3200);
+    const wake = () => {
+      setChromeDim(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setChromeDim(true), 3200);
+    };
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, [full]);
+
+  useEffect(() => {
+    const onPop = () => setFull((current) => (current ? null : current));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const placeTrack = (x, animate) => {
     const el = trackRef.current;
@@ -104,7 +179,7 @@ export default function SurahView({ n, focusPage, navigate }) {
       d.horizontal = Math.abs(dx) > Math.abs(dy);
     }
     if (!d.horizontal) return;
-    const edge = (dx < 0 && !fsNextPage) || (dx > 0 && !fsPrevPage);
+    const edge = (dx > 0 && !fsNextPage) || (dx < 0 && !fsPrevPage);
     placeTrack(-vw() + (edge ? dx * 0.25 : dx), false);
   };
 
@@ -114,9 +189,14 @@ export default function SurahView({ n, focusPage, navigate }) {
     d.active = false;
     const point = event.changedTouches ? event.changedTouches[0] : event;
     const dx = point.clientX - d.x;
+    // A swipe that ends on an ayah must not also read as a tap on it.
+    if (d.horizontal && Math.abs(dx) > 8) {
+      d.suppress = true;
+      window.setTimeout(() => { d.suppress = false; }, 400);
+    }
     if (d.horizontal && fsZoom <= 1) {
-      if (dx < -60 && fsNextPage) return commitTurn(1);
-      if (dx > 60 && fsPrevPage) return commitTurn(-1);
+      if (dx > 60 && fsNextPage) return commitTurn(1);
+      if (dx < -60 && fsPrevPage) return commitTurn(-1);
     }
     return placeTrack(-vw(), true);
   };
@@ -134,8 +214,8 @@ export default function SurahView({ n, focusPage, navigate }) {
       setFull(next);
     };
     if (!el) { setFull(next); return undefined; }
-    el.style.transition = 'transform .28s cubic-bezier(.22,1,.36,1)';
-    el.style.transform = `translate3d(${dir > 0 ? -2 * width : 0}px,0,0)`;
+    el.style.transition = 'transform .34s cubic-bezier(.22,1,.36,1)';
+    el.style.transform = `translate3d(${dir > 0 ? 0 : -2 * width}px,0,0)`;
     el.addEventListener('transitionend', finish, { once: true });
     window.setTimeout(finish, 380);
     return undefined;
@@ -144,9 +224,9 @@ export default function SurahView({ n, focusPage, navigate }) {
   useEffect(() => {
     if (!full) return undefined;
     const onKey = (event) => {
-      if (event.key === 'Escape') { setFull(null); navigate('#/'); }
-      if (event.key === 'ArrowLeft') commitTurn(1);
-      if (event.key === 'ArrowRight') commitTurn(-1);
+      if (event.key === 'Escape') closeFromLink();
+      if (event.key === 'ArrowRight') commitTurn(1);
+      if (event.key === 'ArrowLeft') commitTurn(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -220,7 +300,7 @@ export default function SurahView({ n, focusPage, navigate }) {
             pick={pick}
             onPickVerse={(s, a, list) => setPick({ s, a, word: 0, list })}
             onPickWord={(s, a, word, list) => setPick({ s, a, word, list })}
-            onOpenPage={(p) => { setFsZoom(1); setFull(p); dismissHint(); }}
+            onOpenPage={openReader}
           />
         ))}
       </div>
@@ -231,9 +311,9 @@ export default function SurahView({ n, focusPage, navigate }) {
       </div>
 
       {full ? (
-        <div className="fs-wrap" role="dialog" aria-modal="true" aria-label="قراءة المصحف">
+        <div className={`fs-wrap${chromeDim ? ' chrome-dim' : ''}`} role="dialog" aria-modal="true" aria-label="قراءة المصحف">
           <div className="fs-topbar">
-            <button type="button" className="fs-x" onClick={() => { setFull(null); navigate('#/'); }} aria-label="إغلاق">✕</button>
+            <button type="button" className="fs-x" onClick={closeFromLink} aria-label="إغلاق">✕</button>
             <div className="fs-zoom">
               <button type="button" onClick={() => setFsZoom((z) => Math.max(1, Math.round((z - 0.25) * 100) / 100))} aria-label="تصغير">−</button>
               <span>{Math.round(fsZoom * 100)}%</span>
@@ -244,6 +324,9 @@ export default function SurahView({ n, focusPage, navigate }) {
           <div
             className="fs-pager"
             style={{ '--fs-zoom': fsZoom }}
+            onClickCapture={(event) => {
+              if (drag.current.suppress) { event.stopPropagation(); event.preventDefault(); }
+            }}
             onTouchStart={onSwipeStart}
             onTouchMove={onSwipeMove}
             onTouchEnd={onSwipeEnd}

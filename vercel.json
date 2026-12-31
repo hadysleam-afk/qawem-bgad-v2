@@ -37,6 +37,10 @@
   ],
   "rewrites": [
     {
+      "source": "/ayah",
+      "destination": "/ayah.html"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/[...all]"
     }

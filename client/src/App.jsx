@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, surahPages, surahSummary } from './store.jsx';
+import { surahOfPage } from './lib/progress.js';
 import { api } from './api.js';
 import { ar } from './lib/progress.js';
 import { Stars, Toast, Modal, BrandMark } from './components/ui.jsx';
@@ -8,6 +9,7 @@ import Dashboard from './components/Dashboard.jsx';
 import ReviewView from './components/ReviewView.jsx';
 import TabBar from './components/TabBar.jsx';
 import Privacy from './components/Privacy.jsx';
+import ResumeBar from './components/ResumeBar.jsx';
 
 function useHashRoute() {
   const [hash, setHash] = useState(() => window.location.hash || '#/');
@@ -22,6 +24,8 @@ function useHashRoute() {
   }, []);
   const match = hash.match(/^#\/surah\/(\d{1,3})(?:\/p\/(\d{1,3}))?/);
   if (match) return { route: { name: 'surah', n: Number(match[1]), page: match[2] ? Number(match[2]) : null }, navigate };
+  const read = hash.match(/^#\/read\/(\d{1,3})/);
+  if (read) return { route: { name: 'read', page: Number(read[1]) }, navigate };
   if (/^#\/review/.test(hash)) return { route: { name: 'review' }, navigate };
   if (/^#\/privacy/.test(hash)) return { route: { name: 'privacy' }, navigate };
   return { route: { name: 'home' }, navigate };
@@ -104,6 +108,7 @@ function Home({ navigate }) {
 
   return (
     <>
+      <ResumeBar navigate={navigate} surahs={surahs} />
       <Dashboard navigate={navigate} />
       <section className="toolbar">
         <div className="search">
@@ -325,7 +330,7 @@ function AccountPanel({ onClose }) {
 }
 
 export default function App() {
-  const { toast, ready } = useStore();
+  const { toast, ready, surahs } = useStore();
   const { route, navigate } = useHashRoute();
   const [accountOpen, setAccountOpen] = useState(false);
 
@@ -338,6 +343,12 @@ export default function App() {
         {ready && route.name === 'review' && <ReviewView navigate={navigate} />}
         {ready && route.name === 'privacy' && <Privacy navigate={navigate} />}
         {ready && route.name === 'surah' && <SurahView n={route.n} focusPage={route.page} navigate={navigate} />}
+        {ready && route.name === 'read' && (() => {
+          const surah = surahOfPage(surahs, route.page);
+          return surah
+            ? <SurahView key={`read-${route.page}`} n={surah.n} startPage={route.page} navigate={navigate} />
+            : <Home navigate={navigate} />;
+        })()}
       </main>
       <footer className="site-footer">
         <span>صفحات مصحف المدينة النبوية — مجمع الملك فهد لطباعة المصحف الشريف.</span>
